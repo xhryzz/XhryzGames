@@ -1,52 +1,119 @@
 ---
 name: xhryz-industrial-ui
 description: >-
-  Sistema de diseño industrial de telemetría de precisión inspirado en XhryzGames
-  para construir aplicaciones de escritorio (Tauri/Electron), webs (React/Vite/Next)
-  y PWAs con identidad visual propia: chasis anodizado oscuro, divisiones calibradas
-  de 1px, tipografía Space Grotesk + JetBrains Mono, animaciones coreografiadas de
-  hardware, loaders cinematográficos y notificaciones discretas. Activa esta skill
-  cuando el usuario pida aplicar el estilo visual, colores, tipografía, animaciones
-  o patrones de UX de XhryzGames a cualquier proyecto nuevo o existente.
+  Sistema de diseño base de Xhryz (chriismartinezz): estética industrial oscura con
+  superficies mate, bordes de 1px, esquinas rectas, tipografía Space Grotesk +
+  JetBrains Mono, un único color de acento y notificaciones sobrias. Úsalo como punto
+  de partida visual en cualquier app de escritorio, web o PWA nueva o existente.
+  Define colores, tipografía, bordes, componentes base, notificaciones, movimiento y
+  copywriting. NO define gráficas ni visualizaciones de datos: esas dependen de cada
+  proyecto. Actívalo cuando el usuario pida "mi estilo", "el diseño de XhryzGames" o
+  quiera un look consistente entre sus proyectos.
 ---
 
-# Xhryz Industrial Telemetry UI — Design System Skill
+# Xhryz Industrial UI: guía de diseño base
 
-Sistema de diseño creado para **XhryzGames** por **chriismartinezz**, listo para reutilizar en **aplicaciones de escritorio, aplicaciones web y PWAs** con React + TypeScript + Tailwind CSS + Framer Motion (o CSS equivalente).
+Este skill define **la identidad visual común** de los proyectos de Xhryz. Es una base general: se adapta al tipo de proyecto (herramienta, panel, tienda, landing, PWA…) cambiando el **acento**, el **contenido** y la **densidad**, pero manteniendo siempre los mismos principios: superficies mate, bordes finos, esquinas rectas, tipografía técnica y poca decoración.
 
-La estética parte de **instrumentos de hardware de precisión y consolas de telemetría de pista**: planos mate anodizados, trazos mecánicos de `1px`, lecturas numéricas tabulares sin saltos y un único acento de ignición reservado a las acciones principales.
-
----
-
-## 1. Reglas Inquebrantables (Anti-Cliché)
-
-Rechaza explícitamente las plantillas genéricas de dashboard SaaS:
-
-- **Cero tarjetas flotantes genéricas:** Nada de rejillas simétricas de 4 tarjetas idénticas con `rounded-xl` y `shadow-md`. Separa los módulos mediante **contrastes de plano** (`#111317` vs `#191C22`) y **bordes continuos de `1px`** (`#2A313D`).
-- **Esquinas mecanizadas:** `border-radius: 0px` en paneles estructurales, barras, contenedores y botones principales (máximo `2px` en controles pequeños si es imprescindible).
-- **Cero sombras difusas:** No uses `shadow-sm`, `shadow-md` ni `shadow-xl` para separar paneles. El único brillo permitido es un halo direccional sutil en la línea láser del loader o en trazas activas.
-- **Sin etiquetas en MAYÚSCULAS repetitivas encima de cada título:** Usa *sentence case* natural (`Procesador`, `Memoria física`, `Ajustes del sistema`).
-- **Sin cadenas concatenadas con puntos medios (`A · B · C`):** Usa columnas tabulares alineadas o etiquetas separadas por divisores `1px`.
-- **Sin flechas decorativas (`→`) en botones ni palabras sueltas pintadas en naranja dentro de titulares:** Los titulares van íntegros en `#E9EDF2`; los botones usan verbos directos (`Activar Turbo`, `Guardar cambios`, `Limpiar selección`).
-- **Sin `fade-and-slide-up` repetido en cada tarjeta o lista:** Concentra la espectacularidad en **1 o 2 momentos coreografiados** (arranque de compuerta dividida y barrido de acción principal) y deja el resto seco, táctil e inmediato.
+> Alcance: colores, tipografía, bordes/formas, espaciado, componentes base, notificaciones, movimiento y texto.
+> Fuera de alcance: gráficas, medidores, osciloscopios, dashboards de datos y loaders específicos. Cada proyecto los resuelve con estos mismos tokens.
 
 ---
 
-## 2. Paleta de 6 Colores Exactos
+## 1. Principios (qué hace reconocible el estilo)
 
-Nunca uses negro puro `#000000`, ni beige crema `#F4F1EA`, ni verde ácido hacker `#00FF00`.
+1. **Superficies planas y mate.** La jerarquía se crea con 3 niveles de gris azulado, no con sombras.
+2. **Líneas de 1px.** Los módulos se separan con bordes finos y divisores, no con tarjetas flotantes.
+3. **Esquinas rectas.** `border-radius: 0` por defecto; como máximo `2px`.
+4. **Un solo acento.** Un color vivo para lo principal (CTA, foco, estado activo) y un color semántico de confirmación. Todo lo demás es neutro.
+5. **Tipografía con dos voces.** Sans geométrica para interfaz y mono tabular para datos, códigos, rutas, horas y cifras.
+6. **Movimiento corto y útil.** Transiciones rápidas que confirman una acción. Nada decorativo repetido.
+7. **Texto directo.** Verbos concretos, sin relleno ni disculpas vacías.
 
-| Token | Hex | Nombre | Función estricta |
-| :--- | :--- | :--- | :--- |
-| `chassis` | `#111317` | **Anodized Chassis** | Fondo principal de la app/web (aluminio anodizado grafito). |
-| `bay` | `#191C22` | **Machined Bay** | Barra lateral, cabeceras de bloque, bahías empotradas y toasts. |
-| `hairline` | `#2A313D` | **Calibration Hairline** | Bordes estructurales de `1px`, divisores y retículas. |
-| `ink` | `#E9EDF2` | **Silkscreen White** | Tipografía principal y cifras activas (secundarios por opacidad: `80%`, `60%`, `45%`). |
-| `ignition` | `#FF5A1F` | **Ignition Orange** | Acento funcional único: CTA principal, estado activo de alto impacto, línea láser y foco. |
-| `nominal` | `#2EC4B6` | **Nominal Teal** | Estado verificado, seguro, reversible, ahorro recuperado y trazas nominales. |
+### Lo que NO se hace
+- Tarjetas idénticas con `rounded-xl` + sombra suave.
+- Sombras difusas (`shadow-md`, `shadow-xl`) para separar bloques.
+- Degradados decorativos, glassmorphism, neón o brillos generalizados.
+- Etiquetas en MAYÚSCULAS encima de cada título.
+- Textos unidos con puntos `A · B · C` y flechas `→` en botones.
+- Resaltar una sola palabra de un titular con otro color.
+- `fade + slide-up` repetido en cada elemento.
+- Negro puro `#000`, blanco puro `#FFF`, verde hacker `#00FF00`, ni beige crema con terracota.
 
-### Configuración Tailwind (`tailwind.config.js`)
+---
 
+## 2. Color
+
+### 2.1 Tokens base (obligatorios)
+
+| Token | Hex | Uso |
+| :-- | :-- | :-- |
+| `chassis` | `#111317` | Fondo principal de la app o página. |
+| `bay` | `#191C22` | Barras laterales, cabeceras de bloque, paneles empotrados, toasts, modales. |
+| `hairline` | `#2A313D` | Todos los bordes y divisores de 1px. Scrollbar. |
+| `ink` | `#E9EDF2` | Texto principal. |
+| `ignition` | `#FF5A1F` | **Acento**: botón principal, foco, estado activo, errores y avisos importantes. |
+| `nominal` | `#2EC4B6` | **Confirmación**: éxito, seguro, reversible, "activo y correcto". |
+
+### 2.2 Texto secundario (por opacidad, no por nuevos colores)
+- Principal: `ink` al 100 %
+- Secundario: `ink/70`–`ink/80`
+- Descripciones: `ink/60`
+- Metadatos, placeholders, deshabilitado: `ink/40`–`ink/50`
+
+### 2.3 Reglas de uso del color
+- **Máximo un acento por pantalla** como protagonista. Si todo es naranja, nada destaca.
+- `ignition` = atención o acción principal. `nominal` = todo ha ido bien.
+- Los estados con color usan fondo muy tenue (`/10`–`/15`) + borde del mismo color (`/40`–`/60`) + texto del color.
+- Hover en superficies: subir un nivel (`chassis` → `bay`) o `hairline/50`. Nunca aclarar con blanco.
+
+### 2.4 Cómo adaptar el acento a otro proyecto
+La estructura se mantiene; solo se cambia `ignition` (y opcionalmente `nominal`). Reglas:
+- Debe tener contraste suficiente sobre `#111317` (mínimo 4.5:1 para texto, 3:1 para bordes).
+- Saturado pero no neón. Evita verdes y magentas eléctricos.
+- Texto sobre acento sólido: usar `chassis` (`#111317`), no blanco.
+- Mantener **un acento principal y uno de confirmación**; no añadir más sin necesidad.
+
+| Tipo de proyecto | Acento sugerido | Confirmación |
+| :-- | :-- | :-- |
+| Herramienta / utilidad (base) | `#FF5A1F` naranja | `#2EC4B6` verde agua |
+| Panel de administración / datos | `#4C8DFF` azul | `#2EC4B6` |
+| Creativo / portfolio | `#F2B632` ámbar | `#2EC4B6` |
+| Finanzas / seguridad | `#2EC4B6` | `#7CD66B` |
+| Comunidad / social | `#E8587A` rosa | `#2EC4B6` |
+
+### 2.5 Tema claro (solo si el proyecto lo exige)
+No es el estilo por defecto. Si hace falta, invertir niveles manteniendo la lógica: fondo `#F3F4F6`, paneles `#FFFFFF`, bordes `#D5D9E0`, texto `#14171C`, mismos acentos oscurecidos un 10 % para mantener contraste.
+
+### 2.6 Implementación
+
+**Variables CSS (válido para cualquier stack):**
+```css
+:root {
+  --chassis: #111317;
+  --bay: #191c22;
+  --hairline: #2a313d;
+  --ink: #e9edf2;
+  --accent: #ff5a1f;     /* cambia por proyecto */
+  --accent-ink: #111317; /* texto sobre acento sólido */
+  --ok: #2ec4b6;
+
+  --radius: 0px;
+  --border: 1px solid var(--hairline);
+
+  --font-sans: "Space Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+html, body {
+  background: var(--chassis);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+```
+
+**Tailwind (`tailwind.config.js`):**
 ```js
 export default {
   theme: {
@@ -56,58 +123,31 @@ export default {
         bay: "#191C22",
         hairline: "#2A313D",
         ink: "#E9EDF2",
-        ignition: "#FF5A1F",
+        ignition: "#FF5A1F", // acento: cambiar por proyecto
         nominal: "#2EC4B6",
       },
       fontFamily: {
         sans: ['"Space Grotesk"', "system-ui", "sans-serif"],
         mono: ['"JetBrains Mono"', "ui-monospace", "monospace"],
       },
+      borderRadius: { DEFAULT: "0px", sm: "2px" },
     },
   },
 };
 ```
 
-### Variables CSS y Scrollbar Industrial (`index.css`)
-
-```css
-:root {
-  --bg-chassis: #111317;
-  --bg-bay: #191c22;
-  --border-hairline: #2a313d;
-  --text-ink: #e9edf2;
-  --accent-ignition: #ff5a1f;
-  --accent-nominal: #2ec4b6;
-}
-
-html, body {
-  background-color: #111317;
-  color: #e9edf2;
-  font-family: "Space Grotesk", system-ui, sans-serif;
-}
-
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: #111317; }
-::-webkit-scrollbar-thumb { background: #2a313d; }
-::-webkit-scrollbar-thumb:hover { background: #3e4756; }
-```
-
 ---
 
-## 3. Sistema Tipográfico (100 % Offline / PWA Ready)
+## 3. Tipografía
 
-Instala las fuentes localmente para carga instantánea sin depender de CDN externos:
+### 3.1 Familias
+- **Space Grotesk**: interfaz, titulares, navegación, botones, descripciones.
+- **JetBrains Mono**: cifras, métricas, versiones, rutas, códigos, atajos, horas, badges técnicos, tablas numéricas.
 
+### 3.2 Instalación local (sin CDN, funciona offline y en PWA)
 ```bash
 npm install @fontsource/space-grotesk @fontsource/jetbrains-mono
 ```
-
-Importa solo los pesos intencionales en `main.tsx`:
-
 ```ts
 import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/600.css";
@@ -116,108 +156,258 @@ import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "@fontsource/jetbrains-mono/600.css";
 ```
+Sin bundler: descargar los `.woff2` y declarar `@font-face` con `font-display: swap`.
 
-### Escala tipográfica fija
-- **Titular de vista:** `22px`, `Space Grotesk`, `font-semibold`, `tracking-tight`.
-- **Cabecera de sección / rack:** `14px`, `Space Grotesk`, `font-semibold`.
-- **Cuerpo y controles:** `13px` / `12px`, `Space Grotesk`, `font-normal` o `font-medium`.
-- **Telemetría, badges, rutas, horas y contadores:** `11px–12px`, `JetBrains Mono`, `tabular-nums`.
-- **Lecturas numéricas protagonistas (%, GB, MB, ms):** `26px–32px`, `JetBrains Mono`, `font-semibold`, `leading-none`, `tabular-nums`.
+### 3.3 Escala
 
----
+| Rol | Tamaño | Fuente | Peso |
+| :-- | :-- | :-- | :-- |
+| Titular de página | 22–28px (landing: 40–56px) | Sans | 600–700, `tracking-tight` |
+| Título de sección / bloque | 14–16px | Sans | 600 |
+| Cuerpo y controles | 13px | Sans | 400–500 |
+| Descripción / ayuda | 12px | Sans | 400, `ink/60` |
+| Dato, badge, ruta, hora | 11–12px | Mono | 400–500 |
+| Cifra protagonista | 26–32px | Mono | 600, `leading-none` |
 
-## 4. Arquitectura de Layout (Escritorio, Web y PWA)
-
-### Escritorio / Web Desktop (`>= 1024px`)
-- **Barra superior fija (`38px` en escritorio, `48px` en web):** Monograma + nombre + badges compactos de estado a la izquierda; métricas en vivo + controles a la derecha. Separada por `border-b border-hairline`.
-- **Riel de navegación izquierdo (`208px` fijo en `bg-bay`):** Botones a ancho completo (`h-11`), sin píldoras redondeadas; pestaña activa con fondo `bg-chassis` y barra lateral izquierda de `2px` en `bg-ignition` animada con `layoutId="nav-active-rail"`.
-- **Área principal asimétrica (`58%` / `42%`):** La acción protagonista ocupa la columna dominante izquierda (58 %) y los sensores/lecturas secundarias se apilan en un rack derecho (42 %) unido con `divide-y divide-hairline`.
-- **Franja de autoría sutil al pie del riel:** Justo encima de la línea separadora inferior, identificador discreto (`10px font-mono text-ink/35`) + iconos monocromo de `28x28px` sin borde hasta `hover`.
-
-### Móvil / PWA (`< 1024px`)
-- Colapsa la rejilla asimétrica `58% / 42%` en una columna vertical con `divide-y divide-hairline`.
-- Sustituye el riel lateral de `208px` por una **barra inferior fija (`56px + env(safe-area-inset-bottom)`)** en `bg-bay border-t border-hairline`, con indicador superior de `2px` en `bg-ignition` sobre la pestaña activa.
-- Configura el manifiesto PWA (`manifest.webmanifest`) con:
-  - `"background_color": "#111317"`
-  - `"theme_color": "#111317"`
-  - `"display": "standalone"`
-  - `<meta name="theme-color" content="#111317" />`
+### 3.4 Reglas
+- Todo número que cambie o se compare lleva `font-variant-numeric: tabular-nums` (evita saltos de ancho).
+- Capitalización natural (*sentence case*). Sin versalitas ni `uppercase` generalizado.
+- Interlineado: 1.5 en cuerpo, 1.2 en titulares, 1 en cifras grandes.
+- Longitud de línea de lectura: 60–75 caracteres.
+- Máximo 3 pesos por pantalla.
 
 ---
 
-## 5. Animaciones y Loaders Coreografiados (Framer Motion)
+## 4. Bordes, formas y espaciado
 
-Envuelve siempre la raíz de la app en `<MotionConfig reducedMotion="user">` y respeta `useReducedMotion()`.
+### 4.1 Bordes
+- Siempre `1px solid hairline`. Nunca 2px salvo indicadores de estado (ver 4.3).
+- Cada módulo se delimita con borde o con `divide-y divide-hairline`; no con sombra.
+- Agrupar filas en un contenedor con borde y separarlas con divisores internos en lugar de crear una tarjeta por fila.
 
-### 5.1 Loader de Arranque — Compuerta Dividida con Línea Láser
-Ideal para arranques de apps, webs y PWAs sin spinners ni checklists:
-1. Dos compuertas oscuras (`top-0 h-1/2` y `bottom-0 h-1/2` en `bg-chassis`) se unen en la línea central horizontal.
-2. Encima del horizonte sube el logotipo tipográfico (`y: "105%" -> "0%"`, `duration: 0.56s`, curva `[0.16, 1, 0.3, 1]`).
-3. Sobre la costura central se expande simétricamente desde el centro (`transformOrigin: "center"`) una **línea láser de `2px` en `#FF5A1F`** con `box-shadow: 0 0 20px rgba(255, 90, 31, 0.65)` siguiendo el progreso real `0% -> 100%`.
-4. Al terminar la carga inicial (~1.0 s mínimo), el texto se desvanece (`0.18s`) y las compuertas superior e inferior se abren (`y: "-100%"` y `y: "100%"`, `duration: 0.48s`, curva `[0.76, 0, 0.24, 1]`) revelando la interfaz viva debajo.
+### 4.2 Esquinas
+- `0px` en paneles, botones, inputs, modales, toasts y badges.
+- `2px` como máximo en controles muy pequeños si hace falta suavizar.
+- Excepciones permitidas: avatares e indicadores circulares de estado (punto de 6–10px).
 
-### 5.2 Loader de Operación Larga / Lanzamiento (Modal por Etapas)
-Para flujos críticos (despliegues, lanzamientos, sincronizaciones):
-- Barra superior de `3px` con progreso real + haz de barrido infinito (`x: "-30%" -> "130%"`, `duration: 1.1s`, `linear`) mientras corre.
-- Lista compacta de 3–4 etapas reales que pasan de `Espera` -> `En curso` (fondo `bg-ignition/10`) -> `Listo` (`text-nominal`).
-- Al finalizar, tira de 3 métricas confirmadas en `grid-cols-3 divide-x divide-hairline font-mono`.
+### 4.3 Indicadores de estado y foco
+- **Pestaña / ítem activo:** fondo `chassis` (sobre una barra `bay`) + barra lateral o inferior de `2px` en acento.
+- **Foco por teclado:** `outline: 1px solid var(--accent)` con `outline-offset: 2px`. Nunca eliminar el foco sin sustituirlo.
+- **Elemento seleccionado:** borde en acento + fondo `accent/10`.
 
-### 5.3 Micro-interacciones Táctiles
-- **Cambio de vista:** Crossfade limpio y seco (`opacity: 0 -> 1`, `duration: 0.12s`, `easeOut`), nunca rebote ni desplazamiento vertical largo.
-- **Interruptor Mecánico (`RockerSwitch`):** `52x26px`, bordes rectos `1px`, etiquetas internas `ON`/`OFF` en `9px font-mono`, pistón cuadrado con resorte firme (`type: "spring", stiffness: 650, damping: 38`).
-- **Barrido de calibración en acciones críticas:** Al pulsar el CTA principal, un haz translúcido (`from-transparent via-ignition/25 to-transparent`) barre horizontalmente el monitor/osciloscopio en `0.72s`.
-- **Feedback de pulsación:** `whileTap={{ scale: 0.97 }}` exclusivamente en botones primarios de acción.
+### 4.4 Sombras
+- Por defecto **ninguna**.
+- Única excepción: un halo muy localizado (`0 0 20px accent/60`) en un elemento puntual y de alto impacto, como una línea de progreso. Nunca en paneles.
 
----
+### 4.5 Espaciado (rejilla de 4px)
+- Padding de bloque: `16px` (compacto) / `20px` (normal) / `24px` (amplio).
+- Gap entre controles: `8px`; entre grupos: `16–24px`.
+- Altura de controles: botón 32–40px, input 32–36px, fila de lista 40–48px, barra superior 38–48px.
+- Navegación lateral: ancho fijo (~208px) en escritorio; barra inferior (56px + safe-area) en móvil.
 
-## 6. Componentes Clave del Lenguaje Visual
-
-- **Medidor Segmentado (24 celdas):** Rejilla de 24 barras verticales de `10px` de alto con separación `2px` (`bg-ignition` o `bg-nominal` encendidas, `bg-hairline/60` apagadas). Sustituye a las barras de progreso redondeadas genéricas.
-- **Osciloscopio SVG en vivo:** Doble traza `1.75px` (`#FF5A1F` y `#2EC4B6`, `vectorEffect="non-scaling-stroke"`) sobre retícula punteada `1px` (`#2A313D`, `strokeDasharray="3 4"`).
-- **Botón con Seguro de 2 Pasos:** Para acciones irreversibles o críticas (borrar, reiniciar, restaurar fábrica), el primer clic arma el botón (`Confirmar ...` en `bg-ignition text-chassis`) y muestra un botón adyacente `Cancelar`.
-- **Listas Tabulares Limpias:** Cabecera fija en `bg-bay font-mono text-[11px] text-ink/50` + filas con `divide-y divide-hairline` y columnas alineadas a la derecha para cifras.
-
----
-
-## 7. Sistema de Notificaciones (Sobrio y Cero Spam)
-
-Las notificaciones deben ser **útiles, discretas y silenciosas por defecto**.
-
-### A. Toasts dentro de la app (`Notice`)
-- Posición: `fixed bottom-4 right-4 z-50 max-w-md` (en móvil/PWA: `inset-x-4 bottom-[72px]`).
-- Estilo: `bg-bay border px-4 py-3 flex items-start gap-3` con borde semántico de `1px`:
-  - Éxito: `border-nominal` + icono `Check` en `text-nominal`.
-  - Aviso / requiere acción: `border-ignition/70` + icono `AlertTriangle` en `text-ignition`.
-  - Error: `border-ignition` + icono `XCircle` en `text-ignition`.
-- Animación: entrada lateral corta (`x: 16 -> 0`, `opacity: 0 -> 1`, `duration: 0.18s`), auto-cierre a los `6.5s` con botón `×`.
-
-### B. Banner Persistente de Estado / Acción
-- Franja horizontal a todo lo ancho bajo la barra superior (`shrink-0 px-4 py-2.5 border-b`):
-  - Para acciones pendientes críticas (ej. *Reinicio necesario*, *Nueva versión PWA disponible*): `bg-ignition/15 border-ignition` + botón de acción directo.
-  - Para sesiones en curso en segundo plano: `bg-bay border-ignition/70` + punto pulsante naranja + cronómetro tabular + botón `Detener`.
-
-### C. Notificaciones Nativas del Sistema Operativo / PWA
-- **Regla de oro:** Solo envía notificaciones del SO cuando el usuario **no está mirando la ventana** (minimizada a bandeja o PWA en segundo plano) y con `<audio silent="true"/>` / `silent: true` salvo eventos críticos.
-- **Desktop (Tauri / Windows):** Usa WinRT `ToastNotificationManager` registrando `HKCU\Software\Classes\AppUserModelId\<id>` con `DisplayName`, `IconBackgroundColor = "FF111317"` e `IconUri` para mostrar nombre e icono propios sin depender de empaquetado MSIX.
-- **Web / PWA:** Solicita permiso solo tras interacción del usuario (`Notification.requestPermission()`) y envía notificaciones silenciosas desde el Service Worker (`registration.showNotification(title, { body, icon, badge, silent: true })`).
+### 4.6 Capas y layout
+- Fondo de página `chassis`; barras y paneles `bay`; contenido sobre `chassis` con bloques bordeados.
+- Preferir composiciones **asimétricas** (60/40, 58/42) frente a rejillas simétricas de tarjetas iguales.
+- Responsive: colapsar columnas en vertical con divisores `1px`, no con espacios grandes.
 
 ---
 
-## 8. Copywriting (Voz del Producto)
+## 5. Componentes base
 
-- **Idioma y tono:** Español directo, técnico pero humano, voz activa.
-- **Verbos concretos en botones:** `Activar Turbo`, `Liberar RAM`, `Vaciar caché`, `Restaurar sistema`, `Reiniciar PC ahora`. Nunca `"Haz clic aquí"` ni `"Enviar"`.
-- **Errores accionables sin disculpas vacías:** Prohibido `"¡Ups! Algo salió mal, lo sentimos"`. Explica **qué ocurrió** y **cómo resolverlo** en una frase (*"Se requieren permisos de Administrador para modificar HKLM. Abre la app como Administrador."*).
-- **Transparencia de estado:** Deja siempre explícito qué cambios son permanentes y cuáles requieren mantener la app abierta/minimizada.
+### 5.1 Botones
+| Variante | Estilo |
+| :-- | :-- |
+| **Primario** | `bg-accent text-chassis`, `px-4 py-2`, `font-medium`, hover: acento 8 % más claro. Solo uno por vista. |
+| **Secundario** | `bg-bay border border-hairline text-ink`, hover: `border-ink/40`. |
+| **Acento suave** | `bg-accent/15 border border-accent text-accent`, hover: relleno sólido. |
+| **Peligroso / crítico** | Igual que acento suave, con confirmación en dos pasos (5.6). |
+| **Texto / icono** | Sin borde, `text-ink/60`, hover `text-ink`. |
+
+Reglas: verbo en infinitivo o imperativo (`Guardar cambios`, `Descargar`, `Crear proyecto`). Sin flechas. Estado ocupado: cambiar el texto (`Guardando...`) y bajar opacidad a 50–60 %, sin spinners decorativos. Tamaño mínimo táctil 40px en móvil.
+
+### 5.2 Inputs y formularios
+- `bg-chassis border border-hairline px-3 py-2 text-[13px]`, placeholder `ink/35`.
+- Foco: borde en acento. Error: borde `ignition` + mensaje en 12px debajo.
+- Etiqueta encima (13px, `ink/80`), texto de ayuda debajo (12px, `ink/50`).
+- Checkbox y radio con `accent-color` del acento.
+
+### 5.3 Interruptor (toggle)
+Rectangular, `52×26px`, borde 1px. Apagado: `bg-chassis border-hairline` con pistón gris. Encendido: `bg-accent/20 border-accent` con pistón acento. Etiquetas internas `ON/OFF` en mono 9px (opcional). Siempre con `role="switch"` y `aria-checked`.
+
+### 5.4 Badges y etiquetas
+`font-mono text-[10–11px] px-1.5 py-0.5 border`. Neutro: `border-hairline text-ink/60 bg-bay`. Confirmación: `border-nominal/40 text-nominal bg-nominal/10`. Acento: `border-accent/50 text-accent bg-accent/10`.
+
+### 5.5 Listas, tablas y filas de ajuste
+- Contenedor con borde + `divide-y divide-hairline`.
+- Cabecera de tabla: `bg-bay font-mono text-[11px] text-ink/50`.
+- Cifras alineadas a la derecha en mono tabular.
+- Fila de ajuste: título (14px, 500) + badges + descripción (12px, `ink/60`) a la izquierda; control a la derecha.
+
+### 5.6 Acciones críticas con doble confirmación
+Primer clic: el botón cambia a `Confirmar …` en acento sólido y aparece `Cancelar` al lado. Segundo clic ejecuta. Aplicar a borrar, restaurar, reiniciar, cerrar sesión global.
+
+### 5.7 Modales y paneles laterales
+`bg-bay border border-hairline`, cabecera con `border-b`, pie con `border-t`. Fondo atenuado `bg-chassis/85`. Cerrar con `Esc`, clic fuera y botón `×`. Entrada: escala `0.98 → 1` + opacidad, 160–200ms.
+
+### 5.8 Barra superior y navegación
+- Barra superior con `border-b border-hairline`: identidad a la izquierda, estado/acciones a la derecha.
+- Navegación lateral sobre `bay`: ítems de 44px, icono 16px (trazo 1.75) + texto 13px, activo con barra de acento.
+- Iconos: librería de trazo fino (Lucide) a 14–16px. Un solo estilo de icono en todo el proyecto.
+
+### 5.9 Scrollbar
+```css
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #111317; }
+::-webkit-scrollbar-thumb { background: #2a313d; }
+::-webkit-scrollbar-thumb:hover { background: #3e4756; }
+```
 
 ---
 
-## 9. Checklist de Verificación antes de Publicar
+## 6. Notificaciones y avisos
 
-Antes de dar por terminada cualquier app, web o PWA con este diseño, verifica:
-1. ¿Solo se usan los 6 colores hex de la paleta (y opacidades de `ink`/`hairline`)?
-2. ¿Se eliminaron sombras difusas, bordes muy redondeados (`rounded-xl`), etiquetas en MAYÚSCULAS sobre títulos, puntos `·` y flechas `→`?
-3. ¿Todos los números dinámicos llevan `font-mono tabular-nums` para evitar saltos de ancho?
-4. ¿Las fuentes `Space Grotesk` y `JetBrains Mono` cargan localmente sin parpadeo?
-5. ¿El arranque usa la compuerta dividida limpia y todas las animaciones respetan `prefers-reduced-motion`?
-6. ¿Las notificaciones nativas son silenciosas, discretas y nunca interrumpen sin motivo?
+Principio: **informar sin interrumpir**. Silenciosas por defecto, útiles y poco frecuentes.
+
+### 6.1 Elegir el canal correcto
+| Situación | Canal |
+| :-- | :-- |
+| Confirmar una acción que el usuario acaba de hacer | **Toast** dentro de la app |
+| Algo requiere acción del usuario y persiste (reiniciar, actualizar, conexión perdida) | **Banner persistente** |
+| Error de un campo o formulario | **Mensaje en línea** bajo el campo |
+| Bloquea el flujo y exige decisión | **Modal** |
+| La app está en segundo plano y ocurre algo relevante | **Notificación del sistema** (solo entonces) |
+
+### 6.2 Toast en la app
+- Posición: abajo a la derecha (`bottom-4 right-4`); en móvil, ancho completo sobre la barra inferior.
+- Estilo: `bg-bay border px-4 py-3`, máx. `28rem`, icono 16px + título 13px (500) + detalle 12px (`ink/70`) + botón `×`.
+- Borde semántico: éxito `border-nominal` + icono `nominal`; aviso `border-accent/70` + icono acento; error `border-accent` + icono acento.
+- Animación: entra desde la derecha `x: 16 → 0` en 180ms. Se cierra solo a los 5–7s (los errores, 8–10s o manual).
+- Solo uno visible a la vez; el nuevo reemplaza al anterior.
+- `role="status"` (y `role="alert"` para errores).
+
+### 6.3 Banner persistente
+Franja a todo el ancho bajo la barra superior, `px-4 py-2.5 border-b`.
+- Acción pendiente: `bg-accent/15 border-accent` + texto claro + botón de acción + botón `Más tarde`.
+- Estado en curso: `bg-bay border-accent/70` + indicador + botón `Detener`.
+- Nunca más de un banner a la vez. Se descarta cuando se resuelve.
+
+### 6.4 Notificación del sistema (escritorio / PWA)
+Reglas de oro:
+1. **Solo cuando la ventana no está visible** (minimizada, en bandeja, PWA en segundo plano).
+2. **Silenciosa por defecto.** Sonido únicamente para eventos críticos.
+3. **Pocas.** Un aviso por evento real; nada de estados intermedios ni repeticiones.
+4. **Texto corto:** título ≤ 40 caracteres, cuerpo ≤ 100.
+5. **Pedir permiso** solo tras una acción del usuario y explicando el motivo.
+6. Ofrecer un interruptor para desactivarlas.
+
+**Web / PWA:**
+```ts
+async function enableNotifications() {
+  if (Notification.permission === "default") {
+    await Notification.requestPermission();
+  }
+}
+
+async function notify(title: string, body: string) {
+  if (Notification.permission !== "granted" || document.visibilityState === "visible") return;
+  const reg = await navigator.serviceWorker.ready;
+  reg.showNotification(title, {
+    body,
+    icon: "/icons/icon-192.png",
+    badge: "/icons/badge-72.png",
+    silent: true,
+    tag: "app-status", // evita duplicados
+  });
+}
+```
+
+**Escritorio Windows (Tauri/Rust, WinRT):** registrar `HKCU\Software\Classes\AppUserModelId\<id>` con `DisplayName`, `IconUri` e `IconBackgroundColor = FF111317`, y mostrar un `ToastNotification` con `<audio silent="true"/>`.
+
+### 6.5 Plantillas de mensaje
+- Éxito: `Cambios guardados` · detalle opcional con la cifra concreta.
+- Aviso: `Reinicio necesario` · `Para activar HAGS y Red, reinicia el equipo.`
+- Error: qué pasó + cómo solucionarlo. Ej.: `No se pudo guardar. Comprueba tu conexión e inténtalo de nuevo.`
+- En segundo plano: `App en segundo plano` · `Sigue activa. Haz clic en el icono para abrirla.`
+
+---
+
+## 7. Movimiento
+
+Biblioteca recomendada: Framer Motion (o CSS `transition`). Envolver la app en `<MotionConfig reducedMotion="user">` y respetar `prefers-reduced-motion`.
+
+| Elemento | Duración | Curva |
+| :-- | :-- | :-- |
+| Cambio de vista (crossfade) | 120ms | `easeOut` |
+| Hover de color / borde | 120–150ms | `ease` |
+| Modal / panel | 160–200ms | `[0.22, 1, 0.36, 1]` |
+| Toast / banner | 180–200ms | `easeOut` |
+| Interruptor | resorte `stiffness 650, damping 38` | — |
+| Botón primario (`whileTap`) | `scale 0.97` | — |
+
+Reglas:
+- Animar `opacity` y `transform`; nunca `width/height/top/left` salvo colapsos puntuales.
+- Reservar **un momento destacado** por proyecto (arranque, primera acción, resultado) y mantener el resto seco.
+- Sin rebotes largos, sin parallax decorativo, sin animaciones infinitas salvo indicadores de carga reales.
+- Indicador de carga: barra fina de 2–3px en acento en el borde superior del bloque, o cambio de texto del botón. No usar spinners circulares genéricos.
+
+---
+
+## 8. Copywriting
+
+- **Idioma:** el del usuario; en español, tuteo directo.
+- **Voz activa y concreta:** `Guardar cambios`, `Crear punto de restauración`, `Descargar instalador`.
+- **Sin relleno:** nada de `¡Bienvenido!`, `Por favor`, `Lo sentimos`, `¡Ups!`.
+- **Errores accionables:** qué ocurrió + cómo resolverlo, en una frase.
+- **Estados vacíos:** explicar qué aparecerá ahí y cómo conseguirlo, con un botón claro.
+- **Transparencia:** decir siempre qué es permanente, qué requiere reinicio y qué puede revertirse.
+- **Cifras con unidad y fuente mono:** `1,9 MB`, `0.50 ms`, `12 ajustes`.
+
+---
+
+## 9. Accesibilidad mínima
+
+- Contraste: texto normal ≥ 4.5:1; texto secundario nunca por debajo de `ink/45` sobre `chassis`.
+- Foco visible siempre (ver 4.3). Todos los controles accesibles con teclado.
+- `aria-label` en botones solo de icono; `role="switch"` en toggles; `role="status"/"alert"` en avisos.
+- Tamaño táctil mínimo 40×40px en móvil/PWA.
+- Respetar `prefers-reduced-motion` y `prefers-color-scheme` si se ofrece tema claro.
+- No transmitir estado solo por color: acompañar con icono o texto.
+
+---
+
+## 10. Adaptación a PWA y web
+
+- `manifest.webmanifest`: `"background_color": "#111317"`, `"theme_color": "#111317"`, `"display": "standalone"`.
+- `<meta name="theme-color" content="#111317">` y `color-scheme: dark` en `:root`.
+- Iconos con fondo `#111317` y símbolo en acento; versión `maskable`.
+- Móvil: barra inferior de 56px + `env(safe-area-inset-bottom)`, indicador de 2px en acento sobre la pestaña activa.
+- Landing: mismos tokens con titulares más grandes (40–56px, peso 700, `tracking-tight`), mucho espacio vertical y un único CTA en acento.
+- Imágenes y capturas con borde de 1px `hairline`, sin sombra ni esquinas redondeadas.
+
+---
+
+## 11. Cómo aplicar este skill a un proyecto nuevo (procedimiento)
+
+1. **Instalar fuentes** locales (sección 3.2) y definir los tokens (2.6).
+2. **Elegir acento** según el tipo de proyecto (2.4); mantener el resto de la paleta.
+3. **Montar el esqueleto:** barra superior + navegación + contenido con bloques bordeados (4.6).
+4. **Construir los componentes base** (sección 5) antes de las pantallas.
+5. **Definir el canal de avisos** (sección 6) y el interruptor de notificaciones.
+6. **Añadir movimiento** solo donde confirme una acción (sección 7).
+7. **Redactar los textos** con la guía de la sección 8.
+8. **Resolver las visualizaciones específicas** del proyecto (gráficas, mapas, tablas complejas) usando únicamente estos tokens: fondo `bay`, trazos de 1–2px, líneas guía en `hairline`, series en acento y confirmación, cifras en mono tabular.
+
+---
+
+## 12. Checklist final
+
+- [ ] Fondo `#111317`, paneles `#191C22`, bordes `#2A313D`, texto `#E9EDF2`.
+- [ ] Un acento principal y uno de confirmación; nada más de color.
+- [ ] Esquinas rectas y bordes de 1px; sin sombras ni degradados decorativos.
+- [ ] Space Grotesk para interfaz y JetBrains Mono tabular para datos, cargadas en local.
+- [ ] Sin mayúsculas decorativas, sin `·` encadenados, sin flechas en botones.
+- [ ] Un solo botón primario por vista; acciones críticas con doble confirmación.
+- [ ] Avisos: toast para confirmar, banner para acciones pendientes, notificación del sistema solo en segundo plano y en silencio.
+- [ ] Movimiento corto, un único momento destacado y `prefers-reduced-motion` respetado.
+- [ ] Foco visible, contraste correcto y estado nunca solo por color.
+- [ ] Textos directos con verbos concretos y errores que explican la solución.

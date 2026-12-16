@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { ShieldCheck, Zap, KeyRound, AlertTriangle, Check } from "lucide-react";
+import { ShieldCheck, Zap, KeyRound, AlertTriangle, Check, ArrowLeft } from "lucide-react";
 import { authService, isSupabaseConfigured, LIFETIME_PRICE_EUR } from "../lib/supabase";
 import type { UserProfile } from "../types";
 
@@ -8,12 +8,15 @@ interface AuthViewProps {
   onAuthenticated: (profile: UserProfile) => void;
 }
 
+type AuthMode = "login" | "register" | "forgot" | "reset";
+
 export function AuthView({ onAuthenticated }: AuthViewProps) {
   const prefersReduced = useReducedMotion();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [resetCode, setResetCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -25,7 +28,66 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
     setError(null);
     setInfo(null);
 
-    if (!email.trim() || !password) {
+    if (!email.trim()) {
+      setError("Introduce tu correo electrónico.");
+      return;
+    }
+
+    if (mode === "forgot") {
+      setBusy(true);
+      try {
+        await authService.requestPasswordReset(email);
+        setInfo(
+          "Hemos enviado un código de verificación a tu correo. Introdúcelo abajo junto a tu nueva contraseña."
+        );
+        setMode("reset");
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo enviar el correo de recuperación."
+        );
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    if (mode === "reset") {
+      if (resetCode.replace(/\s+/g, "").length < 6) {
+        setError("Introduce el código de 6 dígitos que recibiste en tu correo.");
+        return;
+      }
+      if (password.length < 6) {
+        setError("La nueva contraseña debe tener al menos 6 caracteres.");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("Las contraseñas no coinciden.");
+        return;
+      }
+
+      setBusy(true);
+      try {
+        const prof = await authService.completePasswordReset(
+          email,
+          resetCode,
+          password
+        );
+        onAuthenticated(prof);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudo restablecer la contraseña."
+        );
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    if (!password) {
       setError("Introduce tu correo y contraseña.");
       return;
     }
@@ -121,7 +183,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
         </div>
 
         <div className="pt-8 flex items-center gap-4 font-mono text-[11px] text-ink/40">
-          <span>XhryzGames v3.1</span>
+          <span>XhryzGames v3.2</span>
           <span>Windows 10 / 11 x64</span>
           <span>chriismartinezz</span>
         </div>
@@ -146,37 +208,62 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
             </div>
           )}
 
-          {/* Mode Tabs */}
-          <div className="grid grid-cols-2 border border-hairline bg-chassis">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("login");
-                setError(null);
-              }}
-              className={`py-2.5 text-[13px] font-medium border-b-2 transition-colors ${
-                mode === "login"
-                  ? "border-ignition text-ink bg-bay"
-                  : "border-transparent text-ink/55 hover:text-ink"
-              }`}
-            >
-              Iniciar sesión
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("register");
-                setError(null);
-              }}
-              className={`py-2.5 text-[13px] font-medium border-b-2 transition-colors ${
-                mode === "register"
-                  ? "border-ignition text-ink bg-bay"
-                  : "border-transparent text-ink/55 hover:text-ink"
-              }`}
-            >
-              Crear cuenta
-            </button>
-          </div>
+          {/* Mode Tabs or Recovery Header */}
+          {mode === "forgot" || mode === "reset" ? (
+            <div className="space-y-2 border-b border-hairline pb-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("login");
+                  setError(null);
+                  setInfo(null);
+                  setPassword("");
+                  setConfirmPassword("");
+                  setResetCode("");
+                }}
+                className="inline-flex items-center gap-1.5 text-[12px] text-ink/60 hover:text-ink transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Volver a iniciar sesión</span>
+              </button>
+              <h2 className="text-[18px] font-semibold text-ink">
+                {mode === "forgot"
+                  ? "Recuperar contraseña"
+                  : "Introduce tu código y nueva clave"}
+              </h2>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 border border-hairline bg-chassis">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("login");
+                  setError(null);
+                }}
+                className={`py-2.5 text-[13px] font-medium border-b-2 transition-colors ${
+                  mode === "login"
+                    ? "border-ignition text-ink bg-bay"
+                    : "border-transparent text-ink/55 hover:text-ink"
+                }`}
+              >
+                Iniciar sesión
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("register");
+                  setError(null);
+                }}
+                className={`py-2.5 text-[13px] font-medium border-b-2 transition-colors ${
+                  mode === "register"
+                    ? "border-ignition text-ink bg-bay"
+                    : "border-transparent text-ink/55 hover:text-ink"
+                }`}
+              >
+                Crear cuenta
+              </button>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
@@ -197,31 +284,69 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="auth-password"
-                className="block text-[13px] text-ink/80"
-              >
-                Contraseña
-              </label>
-              <input
-                id="auth-password"
-                type="password"
-                autoComplete={mode === "login" ? "current-password" : "new-password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
-                className="w-full bg-chassis border border-hairline px-3 py-2.5 text-[13px] text-ink placeholder:text-ink/35 focus:outline-none focus:border-ignition"
-              />
-            </div>
+            {mode === "reset" && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="auth-code"
+                  className="block text-[13px] text-ink/80"
+                >
+                  Código de 6 dígitos (enviado a tu correo)
+                </label>
+                <input
+                  id="auth-code"
+                  type="text"
+                  inputMode="numeric"
+                  value={resetCode}
+                  onChange={(e) => setResetCode(e.target.value)}
+                  placeholder="123456"
+                  className="w-full bg-chassis border border-hairline px-3 py-2.5 font-mono text-[15px] tracking-[0.2em] text-ink placeholder:text-ink/35 focus:outline-none focus:border-ignition"
+                />
+              </div>
+            )}
 
-            {mode === "register" && (
+            {mode !== "forgot" && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="auth-password"
+                    className="block text-[13px] text-ink/80"
+                  >
+                    {mode === "reset" ? "Nueva contraseña" : "Contraseña"}
+                  </label>
+                  {mode === "login" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode("forgot");
+                        setError(null);
+                        setInfo(null);
+                        setPassword("");
+                      }}
+                      className="text-[12px] text-ink/55 hover:text-ignition transition-colors"
+                    >
+                      ¿Olvidaste tu contraseña?
+                    </button>
+                  )}
+                </div>
+                <input
+                  id="auth-password"
+                  type="password"
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Mínimo 6 caracteres"
+                  className="w-full bg-chassis border border-hairline px-3 py-2.5 text-[13px] text-ink placeholder:text-ink/35 focus:outline-none focus:border-ignition"
+                />
+              </div>
+            )}
+
+            {(mode === "register" || mode === "reset") && (
               <div className="space-y-1.5">
                 <label
                   htmlFor="auth-confirm"
                   className="block text-[13px] text-ink/80"
                 >
-                  Repetir contraseña
+                  {mode === "reset" ? "Repetir nueva contraseña" : "Repetir contraseña"}
                 </label>
                 <input
                   id="auth-confirm"
@@ -263,10 +388,18 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
               {busy
                 ? mode === "login"
                   ? "Verificando acceso..."
-                  : "Creando cuenta..."
+                  : mode === "register"
+                  ? "Creando cuenta..."
+                  : mode === "forgot"
+                  ? "Enviando código..."
+                  : "Guardando contraseña..."
                 : mode === "login"
                 ? "Entrar a XhryzGames"
-                : "Empezar 7 días gratis"}
+                : mode === "register"
+                ? "Empezar 7 días gratis"
+                : mode === "forgot"
+                ? "Enviar código de recuperación"
+                : "Guardar nueva contraseña"}
             </motion.button>
           </form>
         </div>

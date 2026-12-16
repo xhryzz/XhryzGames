@@ -74,8 +74,11 @@ function translateAuthError(message: string): string {
   if (lower.includes("password should be at least")) {
     return "La contraseña debe tener al menos 6 caracteres.";
   }
-  if (lower.includes("rate limit")) {
+  if (lower.includes("rate limit") || lower.includes("security purposes")) {
     return "Demasiados intentos seguidos. Espera un minuto y vuelve a probar.";
+  }
+  if (lower.includes("token has expired") || lower.includes("otp") || lower.includes("invalid token")) {
+    return "El código es incorrecto o ha caducado. Solicita uno nuevo.";
   }
   return message;
 }
@@ -167,6 +170,51 @@ export const authService = {
       .catch(() => {});
     const profile = await bindHwidAndFetchProfile(client);
     return { profile, needsEmailConfirm: false };
+  },
+
+  async requestPasswordReset(email: string): Promise<void> {
+    const client = getClient();
+    const { error } = await client.auth.resetPasswordForEmail(
+      email.trim().toLowerCase()
+    );
+    if (error) {
+      throw new Error(translateAuthError(error.message));
+    }
+  },
+
+  async completePasswordReset(
+    email: string,
+    token: string,
+    newPassword: string
+  ): Promise<UserProfile> {
+    const client = getClient();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanToken = token.replace(/\s+/g, "");
+
+    const { data, error } = await client.auth.verifyOtp({
+      email: cleanEmail,
+      token: cleanToken,
+      type: "recovery",
+    });
+    if (error || !data.session) {
+      throw new Error(
+        translateAuthError(
+          error?.message ?? "El código no es válido o ha caducado."
+        )
+      );
+    }
+
+    const { error: updateErr } = await client.auth.updateUser({
+      password: newPassword,
+    });
+    if (updateErr) {
+      throw new Error(translateAuthError(updateErr.message));
+    }
+
+    await api
+      .saveAuthSession(data.session.access_token, data.session.refresh_token)
+      .catch(() => {});
+    return bindHwidAndFetchProfile(client);
   },
 
   async refreshProfile(): Promise<UserProfile> {

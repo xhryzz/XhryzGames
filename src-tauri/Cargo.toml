@@ -1,6 +1,6 @@
 [package]
 name = "xhryzgames"
-version = "3.1.4"
+version = "3.2.0"
 description = "XhryzGames - Optimizador nativo de rendimiento para videojuegos en PCs de bajos recursos"
 authors = ["XhryzGames Studio"]
 edition = "2021"

@@ -21,6 +21,7 @@ import {
   Thermometer,
   History,
   Trash2,
+  Wrench,
 } from "lucide-react";
 import type {
   BoosterConfig,
@@ -51,10 +52,14 @@ interface TelemetryViewProps {
   autostartEnabled: boolean;
   autostartBusy: boolean;
   gameSessions: GameSessionRecord[];
+  pendingTweaksCount: number;
+  junkCacheMb: number;
+  quickFixBusy: boolean;
   ramBusy: boolean;
   lastRamTrim: MemoryTrimResult | null;
   sweepKey: number;
   onToggleTurbo: () => void;
+  onQuickFixAll: () => void;
   onTrimRam: () => void;
   onToggleLowLatencyTimer: (enable: boolean) => void;
   onToggleAutostart: (enable: boolean) => void;
@@ -133,10 +138,14 @@ export function TelemetryView({
   autostartEnabled,
   autostartBusy,
   gameSessions,
+  pendingTweaksCount,
+  junkCacheMb,
+  quickFixBusy,
   ramBusy,
   lastRamTrim,
   sweepKey,
   onToggleTurbo,
+  onQuickFixAll,
   onTrimRam,
   onToggleLowLatencyTimer,
   onToggleAutostart,
@@ -257,10 +266,53 @@ export function TelemetryView({
   const stepsToDisplay =
     turboActive && turboResult ? turboResult.steps : defaultSteps;
 
+  const hasJunkToClean = junkCacheMb >= 250;
+  const showQuickDiagnostic = pendingTweaksCount > 0 || hasJunkToClean;
+  const diagnosticParts: string[] = [];
+  if (pendingTweaksCount > 0) {
+    diagnosticParts.push(
+      pendingTweaksCount === 1
+        ? "1 ajuste pendiente"
+        : `${pendingTweaksCount} ajustes pendientes`
+    );
+  }
+  if (hasJunkToClean) {
+    const cacheLabel =
+      junkCacheMb >= 1024
+        ? `${(junkCacheMb / 1024).toFixed(1).replace(".", ",")} GB`
+        : `${Math.round(junkCacheMb)} MB`;
+    diagnosticParts.push(`${cacheLabel} de caché`);
+  }
+
   return (
     <div className="h-full w-full flex flex-col lg:flex-row overflow-hidden">
       {/* LEFT DOMINANT COLUMN (58%): Consola de Ignición Turbo + Osciloscopio */}
       <section className="lg:w-[58%] flex flex-col border-b lg:border-b-0 lg:border-r border-hairline overflow-y-auto">
+        {/* Quick 1-Click Diagnostic Strip (only visible when improvements are detected) */}
+        {showQuickDiagnostic && (
+          <div className="px-5 py-3 bg-bay border-b border-ignition/60 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Wrench className="w-4 h-4 text-ignition shrink-0" />
+              <div className="text-[12px] text-ink leading-snug">
+                <span className="font-semibold text-ink">Tu PC puede mejorar:</span>{" "}
+                <span className="text-ink/80">
+                  {diagnosticParts.join(" y ")}
+                </span>
+              </div>
+            </div>
+
+            <motion.button
+              type="button"
+              disabled={quickFixBusy}
+              onClick={onQuickFixAll}
+              whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+              className="px-3.5 py-1.5 bg-ignition hover:bg-[#ff6d38] text-chassis font-semibold text-[12px] transition-colors shrink-0 disabled:opacity-50"
+            >
+              {quickFixBusy ? "Optimizando..." : "Optimizar ahora"}
+            </motion.button>
+          </div>
+        )}
+
         {/* Turbo Ignition Bay */}
         <div className="relative p-5 bg-chassis overflow-hidden">
           <AnimatePresence>

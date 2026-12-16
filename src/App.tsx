@@ -83,6 +83,7 @@ export default function App() {
   const [sweepKey, setSweepKey] = useState(0);
   const [autostartEnabled, setAutostartEnabled] = useState(false);
   const [autostartBusy, setAutostartBusy] = useState(false);
+  const [quickFixBusy, setQuickFixBusy] = useState(false);
   const [gameSessions, setGameSessions] = useState<GameSessionRecord[]>([]);
   const [mandatoryUpdate, setMandatoryUpdate] = useState<UpdateInfo | null>(null);
   const wasSessionActive = useRef(false);
@@ -285,6 +286,12 @@ export default function App() {
             setBootVisible(false);
             handleMeasurePing();
             refreshRunningApps();
+            api
+              .scanJunkFiles()
+              .then((targets) => {
+                if (!cancelled) setCleanTargets(targets);
+              })
+              .catch(() => {});
           }
         }, 220);
       }
@@ -469,6 +476,64 @@ export default function App() {
       pushNotice("ok", "Historial limpiado", "Se han borrado los registros de partidas.");
     } catch (err) {
       pushNotice("error", "No se pudo limpiar el historial", formatInvokeError(err));
+    }
+  };
+
+  const isAdminNow = telemetry?.is_admin ?? safety?.is_admin ?? false;
+  const pendingTweaksCount = tweaks.filter(
+    (t) => !t.enabled && (!t.requires_admin || isAdminNow)
+  ).length;
+  const junkCacheMb = cleanTargets
+    .filter((c) => c.available)
+    .reduce((sum, c) => sum + c.size_mb, 0);
+
+  const handleQuickFixAll = async () => {
+    setQuickFixBusy(true);
+    const doneNotes: string[] = [];
+    let needsReboot = false;
+    try {
+      if (pendingTweaksCount > 0) {
+        const res = await api.applyPotatoPreset();
+        await refreshTweaks();
+        if (res.applied_count > 0) {
+          doneNotes.push(`${res.applied_count} ajustes aplicados`);
+        }
+        if (res.requires_reboot) {
+          needsReboot = true;
+          addPendingReboot(res.reboot_tweaks);
+        }
+      }
+
+      if (junkCacheMb >= 250) {
+        const ids = cleanTargets
+          .filter((c) => c.available && c.size_bytes > 0)
+          .map((c) => c.id);
+        if (ids.length > 0) {
+          const cleanRes = await api.cleanJunkFiles(ids);
+          setCleanResult(cleanRes);
+          const refreshed = await api.scanJunkFiles().catch(() => null);
+          if (refreshed) setCleanTargets(refreshed);
+          const freedLabel =
+            cleanRes.total_freed_mb >= 1024
+              ? `${(cleanRes.total_freed_mb / 1024).toFixed(2)} GB`
+              : `${cleanRes.total_freed_mb.toFixed(0)} MB`;
+          doneNotes.push(`${freedLabel} liberados`);
+        }
+      }
+
+      await refreshSafety();
+      setSweepKey((k) => k + 1);
+      pushNotice(
+        needsReboot ? "warn" : "ok",
+        "Optimización rápida completada",
+        doneNotes.length > 0
+          ? `${doneNotes.join(" y ")}.${needsReboot ? " Reinicia Windows para activar los cambios del sistema." : ""}`
+          : "Tu equipo ya estaba optimizado."
+      );
+    } catch (err) {
+      pushNotice("error", "Error en optimización rápida", formatInvokeError(err));
+    } finally {
+      setQuickFixBusy(false);
     }
   };
 
@@ -838,10 +903,14 @@ export default function App() {
                       autostartEnabled={autostartEnabled}
                       autostartBusy={autostartBusy}
                       gameSessions={gameSessions}
+                      pendingTweaksCount={pendingTweaksCount}
+                      junkCacheMb={junkCacheMb}
+                      quickFixBusy={quickFixBusy}
                       ramBusy={ramBusy}
                       lastRamTrim={lastRamTrim}
                       sweepKey={sweepKey}
                       onToggleTurbo={handleToggleTurbo}
+                      onQuickFixAll={handleQuickFixAll}
                       onTrimRam={handleTrimRam}
                       onToggleLowLatencyTimer={handleToggleLowLatencyTimer}
                       onToggleAutostart={handleToggleAutostart}

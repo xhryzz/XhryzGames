@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
   AdminDashboardData,
+  AnnouncementRecord,
   CouponPreview,
   CouponRecord,
   LicenseKeyRecord,
@@ -354,5 +355,61 @@ export const authService = {
     });
     if (error) throw new Error(error.message);
     return data as CouponRecord;
+  },
+
+  async getActiveAnnouncements(): Promise<AnnouncementRecord[]> {
+    if (!isSupabaseConfigured()) return [];
+    const client = getClient();
+    const { data, error } = await client.rpc("rpc_get_active_announcements");
+    if (error || !Array.isArray(data)) return [];
+    return data as AnnouncementRecord[];
+  },
+
+  async adminResetUserHwid(userId: string): Promise<UserProfile> {
+    const client = getClient();
+    const { data, error } = await client.rpc("admin_reset_user_hwid", {
+      p_user_id: userId,
+    });
+    if (error) throw new Error(error.message);
+    return data as UserProfile;
+  },
+
+  async adminCreateAnnouncement(params: {
+    title: string;
+    message: string;
+    audience: "all" | "trial" | "lifetime";
+    tone: "ignition" | "nominal" | "neutral";
+    ctaLabel: string;
+    couponCode: string;
+  }): Promise<AnnouncementRecord> {
+    const client = getClient();
+    const { data, error } = await client.rpc("admin_create_announcement", {
+      p_title: params.title,
+      p_message: params.message,
+      p_audience: params.audience,
+      p_tone: params.tone,
+      p_cta_label: params.ctaLabel || null,
+      p_coupon_code: params.couponCode || null,
+    });
+    if (error) throw new Error(error.message);
+    return data as AnnouncementRecord;
+  },
+
+  async adminToggleAnnouncement(id: string, active: boolean): Promise<AnnouncementRecord> {
+    const client = getClient();
+    const { data, error } = await client.rpc("admin_toggle_announcement", {
+      p_id: id,
+      p_active: active,
+    });
+    if (error) throw new Error(error.message);
+    return data as AnnouncementRecord;
+  },
+
+  async adminDeleteAnnouncement(id: string): Promise<void> {
+    const client = getClient();
+    const { error } = await client.rpc("admin_delete_announcement", {
+      p_id: id,
+    });
+    if (error) throw new Error(error.message);
   },
 };

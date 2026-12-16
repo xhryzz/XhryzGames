@@ -307,6 +307,7 @@ pub fn run() {
             // Tweaks & Cleaner
             tweaks::get_all_tweaks,
             tweaks::apply_tweak,
+            tweaks::apply_gaming_preset,
             tweaks::apply_potato_preset,
             tweaks::flush_dns_cache,
             tweaks::scan_junk_files,

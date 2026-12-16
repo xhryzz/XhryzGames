@@ -183,7 +183,7 @@ export function AuthView({ onAuthenticated }: AuthViewProps) {
         </div>
 
         <div className="pt-8 flex items-center gap-4 font-mono text-[11px] text-ink/40">
-          <span>XhryzGames v3.2</span>
+          <span>XhryzGames v3.3</span>
           <span>Windows 10 / 11 x64</span>
           <span>chriismartinezz</span>
         </div>

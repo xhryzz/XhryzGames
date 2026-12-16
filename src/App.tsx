@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MotionConfig, AnimatePresence, motion } from "framer-motion";
-import { Check, AlertTriangle, XCircle, X } from "lucide-react";
+import { Check, AlertTriangle, XCircle, X, Megaphone } from "lucide-react";
 import { api, formatInvokeError } from "./lib/tauri";
 import { authService, hasActiveAccess } from "./lib/supabase";
 import type {
   ActiveGameSession,
+  AnnouncementRecord,
   BoosterConfig,
   CleanExecutionResult,
   CleanTargetScan,
@@ -85,6 +86,8 @@ export default function App() {
   const [autostartBusy, setAutostartBusy] = useState(false);
   const [quickFixBusy, setQuickFixBusy] = useState(false);
   const [gameSessions, setGameSessions] = useState<GameSessionRecord[]>([]);
+  const [announcements, setAnnouncements] = useState<AnnouncementRecord[]>([]);
+  const [dismissedAnnIds, setDismissedAnnIds] = useState<string[]>([]);
   const [mandatoryUpdate, setMandatoryUpdate] = useState<UpdateInfo | null>(null);
   const wasSessionActive = useRef(false);
 
@@ -559,6 +562,52 @@ export default function App() {
     }
   };
 
+  const refreshAnnouncements = useCallback(async () => {
+    try {
+      const list = await authService.getActiveAnnouncements();
+      setAnnouncements(list);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    if (profile) {
+      refreshAnnouncements();
+    } else {
+      setAnnouncements([]);
+    }
+  }, [profile, refreshAnnouncements]);
+
+  const handleApplyGamingPreset = async () => {
+    setPresetBusy(true);
+    try {
+      const res = await api.applyGamingPreset();
+      await refreshTweaks();
+      await refreshSafety();
+      if (res.requires_reboot) {
+        addPendingReboot(
+          res.reboot_tweaks.length > 0
+            ? res.reboot_tweaks
+            : ["HAGS", "MPO", "Algoritmo de Nagle", "Límite de red"]
+        );
+      }
+      pushNotice(
+        res.requires_reboot ? "warn" : "ok",
+        "Perfil PC Gaming aplicado",
+        res.message
+      );
+    } catch (err) {
+      pushNotice(
+        "error",
+        "No se pudo aplicar el perfil PC Gaming",
+        formatInvokeError(err)
+      );
+    } finally {
+      setPresetBusy(false);
+    }
+  };
+
   const handleApplyPotatoPreset = async () => {
     setPresetBusy(true);
     try {
@@ -817,6 +866,85 @@ export default function App() {
           turboActive={turboActive}
         />
 
+        {/* Live Global Announcement Banner (controlled from Admin tab) */}
+        <AnimatePresence>
+          {profile &&
+            announcements
+              .filter((a) => !dismissedAnnIds.includes(a.id))
+              .slice(0, 1)
+              .map((ann) => (
+                <motion.div
+                  key={ann.id}
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.16 }}
+                  className={`shrink-0 border-b px-4 py-2 flex flex-wrap items-center justify-between gap-3 overflow-hidden ${
+                    ann.tone === "ignition"
+                      ? "bg-ignition/12 border-ignition/60"
+                      : ann.tone === "nominal"
+                      ? "bg-nominal/10 border-nominal/50"
+                      : "bg-bay border-hairline"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0 text-[12px]">
+                    <Megaphone
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        ann.tone === "ignition"
+                          ? "text-ignition"
+                          : ann.tone === "nominal"
+                          ? "text-nominal"
+                          : "text-ink/70"
+                      }`}
+                    />
+                    <span className="font-semibold text-ink shrink-0">
+                      {ann.title}
+                    </span>
+                    <span className="text-ink/80 truncate">{ann.message}</span>
+                    {ann.coupon_code && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(ann.coupon_code ?? "");
+                          pushNotice(
+                            "ok",
+                            "Cupón copiado",
+                            `${ann.coupon_code} listo para usar en Licencia.`
+                          );
+                        }}
+                        className="px-2 py-0.5 bg-chassis border border-ignition/70 font-mono text-[11px] text-ignition hover:bg-ignition hover:text-chassis transition-colors shrink-0"
+                        title="Copiar cupón"
+                      >
+                        {ann.coupon_code}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {ann.cta_label && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("license")}
+                        className="px-2.5 py-1 bg-ignition hover:bg-[#ff6d38] text-chassis font-semibold text-[11px] transition-colors"
+                      >
+                        {ann.cta_label}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDismissedAnnIds((prev) => [...prev, ann.id])
+                      }
+                      aria-label="Cerrar anuncio"
+                      className="p-1 text-ink/50 hover:text-ink"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </motion.div>
+              ))}
+        </AnimatePresence>
+
         <AnimatePresence>
           {(pendingRebootTweaks.length > 0 || restartScheduled) && (
             <RebootBanner
@@ -931,6 +1059,7 @@ export default function App() {
                       dnsBusy={dnsBusy}
                       isAdmin={telemetry?.is_admin ?? safety?.is_admin ?? false}
                       onToggleTweak={handleToggleTweak}
+                      onApplyGamingPreset={handleApplyGamingPreset}
                       onApplyPotatoPreset={handleApplyPotatoPreset}
                       onRefresh={refreshTweaks}
                       onFlushDns={handleFlushDns}
@@ -983,7 +1112,10 @@ export default function App() {
                   )}
 
                   {activeTab === "admin" && profile.role === "admin" && (
-                    <AdminView onNotify={pushNotice} />
+                    <AdminView
+                      onNotify={pushNotice}
+                      onAnnouncementsChanged={refreshAnnouncements}
+                    />
                   )}
                 </motion.div>
               </AnimatePresence>

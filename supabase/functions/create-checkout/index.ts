@@ -102,9 +102,9 @@ Deno.serve(async (req) => {
     }
 
     const successUrl =
-      Deno.env.get("CHECKOUT_SUCCESS_URL") ?? "https://chriismartinezz.es/?xhryzgames=activado";
+      Deno.env.get("CHECKOUT_SUCCESS_URL") ?? "https://chriismartinezz.es/xhryzgames/?xhryzgames=activado";
     const cancelUrl =
-      Deno.env.get("CHECKOUT_CANCEL_URL") ?? "https://chriismartinezz.es/?xhryzgames=cancelado";
+      Deno.env.get("CHECKOUT_CANCEL_URL") ?? "https://chriismartinezz.es/xhryzgames/?xhryzgames=cancelado";
 
     const params = new URLSearchParams();
     params.set("mode", "payment");

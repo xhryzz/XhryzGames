@@ -71,6 +71,7 @@ export const api = {
   getAllTweaks: () => invoke<TweakInfo[]>("get_all_tweaks"),
   applyTweak: (id: string, enable: boolean) =>
     invoke<TweakApplyResult>("apply_tweak", { id, enable }),
+  applyGamingPreset: () => invoke<PotatoPresetResult>("apply_gaming_preset"),
   applyPotatoPreset: () => invoke<PotatoPresetResult>("apply_potato_preset"),
   flushDnsCache: () => invoke<string>("flush_dns_cache"),
 

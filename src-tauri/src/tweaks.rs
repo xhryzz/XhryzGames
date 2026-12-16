@@ -814,6 +814,84 @@ pub fn apply_tweak(id: String, enable: bool) -> Result<TweakApplyResult, String>
     }
 }
 
+fn apply_preset_ids(profile_label: &str, ids: &[&str]) -> PotatoPresetResult {
+    let all_info = get_all_tweaks();
+    let mut applied_count = 0usize;
+    let mut skipped_admin = 0usize;
+    let mut requires_reboot = false;
+    let mut reboot_tweaks = Vec::new();
+
+    for id in ids {
+        match apply_tweak((*id).to_string(), true) {
+            Ok(res) => {
+                applied_count += 1;
+                if res.requires_reboot {
+                    requires_reboot = true;
+                    let title = all_info
+                        .iter()
+                        .find(|t| t.id == *id)
+                        .map(|t| t.title.clone())
+                        .unwrap_or_else(|| (*id).to_string());
+                    reboot_tweaks.push(title);
+                }
+            }
+            Err(_) => {
+                skipped_admin += 1;
+            }
+        }
+    }
+
+    let message = if skipped_admin == 0 {
+        format!(
+            "{} aplicado: {} optimizaciones activas y respaldadas.{}",
+            profile_label,
+            applied_count,
+            if requires_reboot {
+                " Reinicia Windows para activar HAGS, MPO y Red por completo."
+            } else {
+                ""
+            }
+        )
+    } else {
+        format!(
+            "Se aplicaron {} optimizaciones ({} omitidas por falta de permisos de Administrador).",
+            applied_count, skipped_admin
+        )
+    };
+
+    PotatoPresetResult {
+        applied_count,
+        skipped_admin,
+        requires_reboot,
+        reboot_tweaks,
+        message,
+    }
+}
+
+#[tauri::command]
+pub async fn apply_gaming_preset() -> Result<PotatoPresetResult, String> {
+    tokio::task::spawn_blocking(|| {
+        // 12 competitive low-latency tweaks keeping Windows 11 transparencies & animations intact
+        let recommended = [
+            "xbox_game_bar",
+            "windows_game_mode",
+            "mmcss_gaming_priority",
+            "hags_gpu_scheduling",
+            "disable_mpo",
+            "cpu_unpark_cores",
+            "win32_priority_separation",
+            "pcie_usb_power_max",
+            "disable_fso",
+            "network_nagle",
+            "network_throttling",
+            "background_apps_disable",
+        ];
+        apply_preset_ids("Perfil PC Gaming (Competitivo)", &recommended)
+    })
+    .await
+    .map_err(|e| format!("Error al aplicar el perfil PC Gaming: {}", e))
+}
+
 #[tauri::command]
 pub async fn apply_potato_preset() -> Result<PotatoPresetResult, String> {
     tokio::task::spawn_blocking(|| {
@@ -832,57 +910,7 @@ pub async fn apply_potato_preset() -> Result<PotatoPresetResult, String> {
             "visual_effects_potato",
             "background_apps_disable",
         ];
-
-        let all_info = get_all_tweaks();
-        let mut applied_count = 0usize;
-        let mut skipped_admin = 0usize;
-        let mut requires_reboot = false;
-        let mut reboot_tweaks = Vec::new();
-
-        for id in recommended {
-            match apply_tweak(id.to_string(), true) {
-                Ok(res) => {
-                    applied_count += 1;
-                    if res.requires_reboot {
-                        requires_reboot = true;
-                        let title = all_info
-                            .iter()
-                            .find(|t| t.id == id)
-                            .map(|t| t.title.clone())
-                            .unwrap_or_else(|| id.to_string());
-                        reboot_tweaks.push(title);
-                    }
-                }
-                Err(_) => {
-                    skipped_admin += 1;
-                }
-            }
-        }
-
-        let message = if skipped_admin == 0 {
-            format!(
-                "Perfil PC Patata aplicado: {} optimizaciones activas y respaldadas.{}",
-                applied_count,
-                if requires_reboot {
-                    " Reinicia Windows para activar HAGS y Red por completo."
-                } else {
-                    ""
-                }
-            )
-        } else {
-            format!(
-                "Se aplicaron {} optimizaciones ({} omitidas por falta de permisos de Administrador).",
-                applied_count, skipped_admin
-            )
-        };
-
-        PotatoPresetResult {
-            applied_count,
-            skipped_admin,
-            requires_reboot,
-            reboot_tweaks,
-            message,
-        }
+        apply_preset_ids("Perfil PC Patata (Máximo FPS)", &recommended)
     })
     .await
     .map_err(|e| format!("Error al aplicar el perfil PC Patata: {}", e))

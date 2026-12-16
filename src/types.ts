@@ -55,10 +55,23 @@ export interface CouponPreview {
   final_price_eur: number;
 }
 
+export interface AnnouncementRecord {
+  id: string;
+  title: string;
+  message: string;
+  audience: "all" | "trial" | "lifetime";
+  tone: "ignition" | "nominal" | "neutral";
+  cta_label: string | null;
+  coupon_code: string | null;
+  active: boolean;
+  created_at: string;
+}
+
 export interface AdminDashboardData {
   users: UserProfile[];
   keys: LicenseKeyRecord[];
   coupons: CouponRecord[];
+  announcements?: AnnouncementRecord[];
 }
 
 export interface TelemetrySnapshot {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { RefreshCw, Wifi, ShieldAlert, Flame } from "lucide-react";
+import { RefreshCw, Wifi, ShieldAlert, Flame, Crosshair } from "lucide-react";
 import type { TweakInfo } from "../types";
 import { RockerSwitch } from "../components/RockerSwitch";
 
@@ -12,6 +12,7 @@ interface TweaksViewProps {
   dnsBusy: boolean;
   isAdmin: boolean;
   onToggleTweak: (id: string, enable: boolean) => void;
+  onApplyGamingPreset: () => void;
   onApplyPotatoPreset: () => void;
   onRefresh: () => void;
   onFlushDns: () => void;
@@ -57,6 +58,7 @@ export function TweaksView({
   dnsBusy,
   isAdmin,
   onToggleTweak,
+  onApplyGamingPreset,
   onApplyPotatoPreset,
   onRefresh,
   onFlushDns,
@@ -73,23 +75,36 @@ export function TweaksView({
             Ajustes del sistema
           </h1>
           <p className="text-[13px] text-ink/60 mt-0.5">
-            Si no sabes qué tocar, pulsa el botón naranja y listo: aplica los 13 ajustes permanentes y seguros (incluyendo desactivar MPO) con respaldo automático.
+            Elige tu perfil en 1 clic: <strong className="text-nominal font-medium">PC Gaming</strong> deja intactas las transparencias de Windows 11; <strong className="text-ignition font-medium">PC Patata</strong> recorta todo al máximo.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <motion.button
+            type="button"
+            disabled={presetBusy || loading}
+            onClick={onApplyGamingPreset}
+            whileTap={prefersReduced ? undefined : { scale: 0.98 }}
+            title="Aplica 12 ajustes competitivos conservando las transparencias y animaciones de Windows 11"
+            className="px-3.5 py-2 bg-nominal/15 hover:bg-nominal border border-nominal text-nominal hover:text-chassis font-medium text-[12px] flex items-center gap-2 transition-colors disabled:opacity-50"
+          >
+            <Crosshair className="w-3.5 h-3.5" strokeWidth={2.2} />
+            <span>
+              {presetBusy ? "Aplicando..." : "PC Gaming (Competitivo)"}
+            </span>
+          </motion.button>
+
           <motion.button
             type="button"
             disabled={presetBusy || loading}
             onClick={onApplyPotatoPreset}
             whileTap={prefersReduced ? undefined : { scale: 0.98 }}
-            className="px-4 py-2 bg-ignition hover:bg-[#ff6d38] text-chassis font-medium text-[12px] flex items-center gap-2 transition-colors disabled:opacity-50"
+            title="Aplica los 13 ajustes completos incluyendo desactivar transparencias para sacar el máximo FPS"
+            className="px-3.5 py-2 bg-ignition hover:bg-[#ff6d38] text-chassis font-medium text-[12px] flex items-center gap-2 transition-colors disabled:opacity-50"
           >
             <Flame className="w-3.5 h-3.5" strokeWidth={2.2} />
             <span>
-              {presetBusy
-                ? "Aplicando perfil..."
-                : "Aplicar perfil PC Patata"}
+              {presetBusy ? "Aplicando..." : "PC Patata (Máximo FPS)"}
             </span>
           </motion.button>
 
@@ -97,12 +112,12 @@ export function TweaksView({
             type="button"
             onClick={onRefresh}
             disabled={loading || presetBusy}
-            className="px-3.5 py-2 bg-bay border border-hairline hover:border-ink/40 text-[12px] text-ink flex items-center gap-2 transition-colors disabled:opacity-50"
+            className="px-3 py-2 bg-bay border border-hairline hover:border-ink/40 text-[12px] text-ink flex items-center gap-2 transition-colors disabled:opacity-50"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
             />
-            <span>Leer Registro</span>
+            <span>Leer</span>
           </button>
         </div>
       </div>

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XhryzGames — Optimizador nativo de rendimiento para Windows</title>
+  <link rel="icon" href="https://raw.githubusercontent.com/xhryzz/XhryzGames/main/src-tauri/icons/128x128.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --chassis: #111317;
+      --bay: #191C22;
+      --hairline: #2A313D;
+      --ink: #E9EDF2;
+      --muted: #98A4B3;
+      --ignition: #FF5A1F;
+      --nominal: #2EC4B6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--chassis);
+      color: var(--ink);
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1152px; margin: 0 auto; padding: 0 24px; }
+    .accent-rail { height: 2px; background: var(--ignition); width: 100%; }
+    .banner { display: none; border-bottom: 1px solid var(--nominal); background: #132628; }
+    .banner.cancel { border-bottom-color: rgba(255,90,31,0.6); background: var(--bay); }
+    .banner.show { display: block; }
+    .banner-inner { padding: 24px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; }
+    header { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid var(--hairline); background: rgba(17,19,23,0.95); backdrop-filter: blur(6px); }
+    .nav-bar { height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+    .badge { display: inline-block; padding: 3px 8px; border: 1px solid var(--hairline); background: var(--bay); font-size: 11px; color: var(--muted); }
+    .badge-nominal { border-color: rgba(46,196,182,0.5); background: rgba(46,196,182,0.1); color: var(--nominal); }
+    .badge-ignition { border-color: rgba(255,90,31,0.6); background: rgba(255,90,31,0.1); color: var(--ignition); }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 13px; color: rgba(233,237,242,0.68); }
+    .nav-links a:hover { color: var(--ink); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 22px; font-weight: 700; font-size: 14px; border: 1px solid transparent; cursor: pointer; transition: background 0.14s, border-color 0.14s; }
+    .btn-primary { background: var(--ignition); color: var(--chassis); }
+    .btn-primary:hover { background: #ff6d38; }
+    .btn-nominal { background: var(--nominal); color: var(--chassis); }
+    .btn-secondary { background: var(--bay); border-color: var(--hairline); color: var(--ink); font-weight: 500; font-size: 13px; }
+    .btn-secondary:hover { border-color: rgba(233,237,242,0.4); }
+    .btn-sm { padding: 7px 14px; font-size: 12px; }
+    section { border-bottom: 1px solid var(--hairline); }
+    .hero-grid { padding: 64px 0; display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 40px; align-items: center; }
+    h1 { font-size: clamp(32px, 4.2vw, 44px); font-weight: 700; letter-spacing: -0.025em; line-height: 1.08; margin: 16px 0; }
+    h2 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+    h3 { font-size: 17px; font-weight: 600; }
+    .lead { font-size: 15px; color: #A4AFBD; max-width: 560px; margin-bottom: 24px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+    .spec-grid { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--hairline); background: var(--bay); }
+    .spec-grid > div { padding: 12px; border-right: 1px solid var(--hairline); }
+    .spec-grid > div:last-child { border-right: none; }
+    .spec-label { font-size: 10px; color: #8B96A5; }
+    .spec-val { font-size: 16px; font-weight: 600; margin-top: 2px; }
+    .frame { border: 1px solid var(--hairline); background: var(--bay); }
+    .frame-bar { padding: 8px 14px; border-bottom: 1px solid var(--hairline); display: flex; justify-content: space-between; font-size: 11px; color: #8B96A5; }
+    .frame img { width: 100%; display: block; }
+    .pad-y { padding: 52px 0; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); border: 1px solid var(--hairline); background: var(--chassis); }
+    .cell { padding: 24px; border-bottom: 1px solid var(--hairline); border-right: 1px solid var(--hairline); }
+    .grid-2 .cell:nth-child(2n) { border-right: none; }
+    .grid-2.single-row .cell { border-bottom: none; }
+    .grid-2.two-rows .cell:nth-child(n+3) { border-bottom: none; }
+    .muted { color: var(--muted); font-size: 13px; margin-top: 8px; }
+    .tabs { display: flex; flex-wrap: wrap; border: 1px solid var(--hairline); background: var(--chassis); }
+    .tab-btn { background: transparent; border: none; border-right: 1px solid var(--hairline); color: rgba(233,237,242,0.65); padding: 8px 12px; font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+    .tab-btn:last-child { border-right: none; }
+    .tab-btn.active { background: var(--ignition); color: var(--chassis); font-weight: 600; }
+    .pricing-box { display: grid; grid-template-columns: 1.4fr 1fr; border: 1px solid var(--hairline); background: var(--bay); }
+    .pricing-left { padding: 32px; border-right: 1px solid var(--hairline); }
+    .pricing-right { padding: 32px; background: var(--chassis); display: flex; flex-direction: column; justify-content: space-between; gap: 24px; }
+    .faq-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 24px; }
+    .faq-card { border: 1px solid var(--hairline); background: var(--chassis); padding: 20px; }
+    footer { padding: 32px 0; font-size: 12px; color: #7C8796; }
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
+    @media (max-width: 860px) {
+      .hero-grid, .grid-2, .pricing-box, .faq-grid { grid-template-columns: 1fr; }
+      .cell, .pricing-left { border-right: none; }
+      .grid-2.single-row .cell { border-bottom: 1px solid var(--hairline); }
+      .grid-2.single-row .cell:last-child, .grid-2.two-rows .cell:last-child { border-bottom: none; }
+      .nav-links a.hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="accent-rail"></div>
+
+  <!-- Stripe Success Banner (?xhryzgames=activado) -->
+  <div id="banner-ok" class="banner">
+    <div class="container banner-inner">
+      <div style="max-width:680px;">
+        <span class="mono badge badge-nominal" style="margin-bottom:10px;">Pago confirmado en Stripe</span>
+        <h2 style="margin-bottom:8px;">¡Licencia Lifetime activada para siempre!</h2>
+        <p style="font-size:14px;color:#C5D1DA;">
+          Gracias por apoyar XhryzGames. Tu cuenta ya tiene acceso de por vida sin suscripciones y todas las actualizaciones futuras incluidas. Vuelve a abrir <strong>XhryzGames</strong> y pulsa <span class="mono" style="color:var(--nominal);">Comprobar estado ahora</span> en la pestaña Licencia (o reinicia la app).
+        </p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a class="btn btn-nominal js-setup-link" href="https://github.com/xhryzz/XhryzGames/releases/latest">Descargar XhryzGames</a>
+        <button class="btn btn-secondary" onclick="document.getElementById('banner-ok').classList.remove('show')">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stripe Cancel Banner (?xhryzgames=cancelado) -->
+  <div id="banner-cancel" class="banner cancel">
+    <div class="container banner-inner" style="padding:16px 0;">
+      <p style="font-size:13px;"><strong style="color:var(--ignition);">Pago cancelado:</strong> no se ha realizado ningún cargo. Puedes completar tu licencia Lifetime cuando quieras desde XhryzGames.</p>
+      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('banner-cancel').classList.remove('show')">Cerrar aviso</button>
+    </div>
+  </div>
+
+  <header>
+    <div class="container nav-bar">
+      <div class="brand">
+        <img src="https://raw.githubusercontent.com/xhryzz/XhryzGames/main/src-tauri/icons/128x128.png" width="26" height="26" alt="XhryzGames" />
+        <span>XhryzGames</span>
+        <span class="mono badge js-version">v3.3.0</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#funciones" class="hide-sm">Qué optimiza</a>
+        <a href="#capturas" class="hide-sm">Capturas</a>
+        <a href="#precio" class="hide-sm">Licencia</a>
+        <a href="https://chriismartinezz.es/">chriismartinezz.es</a>
+        <a href="https://github.com/xhryzz/XhryzGames/releases/latest" class="btn btn-primary btn-sm js-setup-link">Descargar .exe</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <div class="container hero-grid">
+        <div>
+          <span class="mono badge badge-nominal">7 días de prueba gratis sin tarjeta</span>
+          <h1>Más FPS en PCs modestos. Menos input lag en PCs gaming.</h1>
+          <p class="lead">
+            Optimizador nativo para Windows 10 y 11 programado en <strong>Rust + WinAPI</strong>. Pesa apenas <span class="js-size">2,5 MB</span>, detecta tus juegos automáticamente, baja el reloj del sistema a <span class="mono" style="color:var(--nominal);">0.50 ms</span> sin cerrar Chrome ni Discord y respalda cada cambio para revertirlo en 1 clic.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary js-setup-link" href="https://github.com/xhryzz/XhryzGames/releases/latest">Descargar instalador Windows</a>
+            <a class="btn btn-secondary js-portable-link" href="https://github.com/xhryzz/XhryzGames/releases/latest">Versión portable (.exe)</a>
+          </div>
+          <div class="spec-grid mono">
+            <div><div class="spec-label">Reloj nativo</div><div class="spec-val" style="color:var(--nominal);">0.50 ms</div></div>
+            <div><div class="spec-label">Instalador Rust</div><div class="spec-val js-size">2,5 MB</div></div>
+            <div><div class="spec-label">Reversibilidad</div><div class="spec-val">100 %</div></div>
+          </div>
+        </div>
+
+        <div class="frame">
+          <div class="accent-rail"></div>
+          <div class="frame-bar mono">
+            <span>XhryzGames <span class="js-version">v3.3.0</span> — Panel de Telemetría</span>
+            <span style="color:var(--nominal);">Windows 10 / 11 x64</span>
+          </div>
+          <img src="https://raw.githubusercontent.com/xhryzz/XhryzGames/main/docs/screenshots/01-telemetria-turbo.png" alt="XhryzGames Telemetría" />
+        </div>
+      </div>
+    </section>
+
+    <section style="background:rgba(25,28,34,0.45);">
+      <div class="container pad-y">
+        <h2>Un botón según tu ordenador</h2>
+        <p class="muted" style="margin-bottom:24px;">No necesitas saber nada de Registro ni comandos de Windows. Elige tu perfil y XhryzGames hace el resto.</p>
+        <div class="grid-2 single-row">
+          <div class="cell">
+            <span class="mono badge badge-nominal" style="margin-bottom:12px;">Perfil PC Gaming (Competitivo)</span>
+            <h3>Estabilidad 1 % Low y mínimo input lag</h3>
+            <p class="muted">Aplica los 12 ajustes competitivos (reloj 0.50 ms, afinidad de CPU liberando el Núcleo 0, MMCSS GPU Priority 8, HAGS, sin MPO, sin algoritmo de Nagle y pausa de Windows Update) conservando intactas las transparencias de Windows 11.</p>
+          </div>
+          <div class="cell">
+            <span class="mono badge badge-ignition" style="margin-bottom:12px;">Perfil PC Patata (Máximo FPS)</span>
+            <h3>Exprime hasta el último FPS en equipos modestos</h3>
+            <p class="muted">Pensado para portátiles, gráficas integradas (Intel UHD / Vega) o PCs con 8 GB de RAM. Aplica los 13 ajustes completos, recorta efectos visuales pesados de escritorio, limpia GB de caché de shaders y activa la Guardia automática de RAM.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="funciones">
+      <div class="container pad-y">
+        <h2>Ingeniería real en Rust, cero humo</h2>
+        <p class="muted" style="margin-bottom:28px;">Sin procesos pesados en Electron ni promesas falsas: cada interruptor ejecuta APIs reales de Windows y mide el resultado en vivo.</p>
+        <div class="grid-2 two-rows">
+          <div class="cell">
+            <div class="mono" style="font-size:11px;color:var(--ignition);margin-bottom:8px;">01 / AUTOMÁTICO EN SEGUNDO PLANO</div>
+            <h3>Auto-Turbo en 10 plataformas y +120 juegos</h3>
+            <p class="muted">Detecta Steam, Epic, Riot (VALORANT, LoL), Minecraft Java/Bedrock, Roblox, Xbox Game Pass, Battle.net, EA, Ubisoft, GOG y cualquier juego Unreal Engine 4/5 automáticamente.</p>
+          </div>
+          <div class="cell">
+            <div class="mono" style="font-size:11px;color:var(--nominal);margin-bottom:8px;">02 / SIN CERRAR CHROME NI DISCORD</div>
+            <h3>Modo Eco inteligente + Pausa de servicios</h3>
+            <p class="muted">Baja Chrome y apps en segundo plano a prioridad mínima sin cerrar tus pestañas ni llamadas, y pausa temporalmente Windows Update, Búsqueda y SysMain solo durante la partida.</p>
+          </div>
+          <div class="cell">
+            <div class="mono" style="font-size:11px;color:var(--nominal);margin-bottom:8px;">03 / TELEMETRÍA Y RESULTADOS REALES</div>
+            <h3>CPU, RAM, GPU, VRAM, °C e historial</h3>
+            <p class="muted">Monitorización en vivo de hardware más resumen automático post-partida con la RAM recuperada, el temporizador activo y los servicios pausados.</p>
+          </div>
+          <div class="cell">
+            <div class="mono" style="font-size:11px;color:var(--ignition);margin-bottom:8px;">04 / SEGURIDAD Y CONTROL TOTAL</div>
+            <h3>Respaldo JSON y restaurar en 1 clic</h3>
+            <p class="muted">Cada clave original del Registro y tu plan de energía se respaldan antes de escribir nada. Incluye Punto de Restauración de Windows y restauración de fábrica en 1 clic.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="capturas" style="background:rgba(25,28,34,0.35);">
+      <div class="container pad-y">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:20px;">
+          <div>
+            <h2>Interfaz limpia, directa y sin ruido</h2>
+            <p class="muted">Diseñada como un instrumento de telemetría: pocas opciones a la vista, resultados claros.</p>
+          </div>
+          <div class="tabs" id="shot-tabs"></div>
+        </div>
+        <div class="frame">
+          <img id="shot-img" src="https://raw.githubusercontent.com/xhryzz/XhryzGames/main/docs/screenshots/01-telemetria-turbo.png" alt="Captura XhryzGames" />
+          <div id="shot-caption" style="padding:12px 16px;border-top:1px solid var(--hairline);font-size:13px;color:#B3BDC9;"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="precio">
+      <div class="container pad-y">
+        <div class="pricing-box">
+          <div class="pricing-left">
+            <span class="mono badge badge-nominal" style="margin-bottom:14px;">Sin suscripciones mensuales</span>
+            <h2 style="margin-bottom:12px;">Pruébalo 7 días gratis. Si te convence, es tuyo para siempre.</h2>
+            <p class="muted" style="font-size:14px;margin-bottom:18px;">Crea tu cuenta en 10 segundos sin meter tarjeta y disfruta de 7 días completos. Si quieres conservarlo de por vida, haces un único pago seguro vía Stripe (compatible con cupones de descuento y keys de regalo).</p>
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;font-size:13px;color:#D0D8E2;">
+              <div>Actualizaciones silenciosas incluidas</div>
+              <div>Pago único seguro con Stripe</div>
+              <div>Soporte de cupones y keys de regalo</div>
+              <div>100 % reversible en cualquier momento</div>
+            </div>
+          </div>
+          <div class="pricing-right">
+            <div>
+              <div style="font-size:12px;color:#8B96A5;">Licencia Lifetime (pago único)</div>
+              <div style="display:flex;align-items:baseline;gap:10px;margin-top:4px;">
+                <span class="mono" style="font-size:44px;font-weight:700;">9,99 €</span>
+                <span style="font-size:13px;color:#8B96A5;">una sola vez</span>
+              </div>
+              <div style="font-size:12px;color:var(--nominal);margin-top:4px;">Empiezas con 7 días gratis al descargar</div>
+            </div>
+            <div>
+              <a class="btn btn-primary js-setup-link" style="width:100%;" href="https://github.com/xhryzz/XhryzGames/releases/latest">Descargar gratis (<span class="js-version">v3.3.0</span>)</a>
+              <div class="mono" style="text-align:center;font-size:11px;color:#6F7B8B;margin-top:10px;">Windows 10 / 11 64-bit — <span class="js-size">2,5 MB</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section style="background:rgba(25,28,34,0.3);">
+      <div class="container pad-y">
+        <h2>Preguntas frecuentes</h2>
+        <div class="faq-grid">
+          <div class="faq-card">
+            <h3>¿Es seguro con Riot Vanguard (VALORANT) y otros anti-cheats?</h3>
+            <p class="muted">Sí, 100 % seguro. XhryzGames nunca inyecta DLLs ni toca la memoria de ningún juego; solo aplica optimizaciones nativas de Windows.</p>
+          </div>
+          <div class="faq-card">
+            <h3>¿Funciona también en PCs gaming potentes?</h3>
+            <p class="muted">Sí: reduce input lag con reloj 0.50 ms, estabiliza 1 % Low con afinidad CPU, elimina stutter de MPO/segundo monitor y conserva las transparencias de Windows 11 con el perfil PC Gaming.</p>
+          </div>
+          <div class="faq-card">
+            <h3>¿Puedo deshacer todos los cambios?</h3>
+            <p class="muted">En 1 clic desde la pestaña Seguridad. Cada clave original del Registro se respalda automáticamente antes de modificarse.</p>
+          </div>
+          <div class="faq-card">
+            <h3>¿Por qué pide permisos de Administrador?</h3>
+            <p class="muted">Para aplicar ajustes reales en HKLM (HAGS, MPO, MMCSS, Nagle), recortar RAM vía WinAPI y pausar temporalmente Windows Update / Search / SysMain al jugar.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner mono">
+      <div><strong style="color:var(--ink);">XhryzGames</strong> — Christian Martínez</div>
+      <div style="display:flex;gap:20px;">
+        <a href="https://chriismartinezz.es/">Portfolio</a>
+        <a href="https://www.instagram.com/chriismartinezz/" target="_blank" rel="noreferrer">Instagram</a>
+        <a href="https://github.com/xhryzz/XhryzGames" target="_blank" rel="noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('xhryzgames') === 'activado') document.getElementById('banner-ok').classList.add('show');
+    if (params.get('xhryzgames') === 'cancelado') document.getElementById('banner-cancel').classList.add('show');
+
+    const RAW = 'https://raw.githubusercontent.com/xhryzz/XhryzGames/main/docs/screenshots/';
+    const shots = [
+      { label: 'Telemetría y Turbo', src: RAW + '01-telemetria-turbo.png', caption: 'Osciloscopio en vivo de CPU y RAM, sensores de GPU/VRAM, Auto-Turbo automático e historial de partidas.' },
+      { label: '13 Ajustes Reversibles', src: RAW + '02-ajustes-sistema.png', caption: 'Dos perfiles en 1 clic (PC Gaming Competitivo o PC Patata Máximo FPS) con respaldo automático del Registro.' },
+      { label: 'Limpiador de Shaders', src: RAW + '03-limpiador-shaders.png', caption: 'Recupera gigabytes eliminando temporales y cachés de DirectX, NVIDIA y AMD sin tocar archivos en uso.' },
+      { label: 'Biblioteca Universal', src: RAW + '04-biblioteca-juegos.png', caption: 'Detecta Steam, Epic, Riot, Minecraft, Roblox, Xbox Game Pass, Battle.net, EA, Ubisoft y GOG automáticamente.' },
+      { label: 'Seguridad y Respaldo', src: RAW + '05-seguridad-respaldo.png', caption: 'Punto de Restauración nativo de Windows y restauración completa a valores de fábrica en 1 clic.' },
+    ];
+    const tabsEl = document.getElementById('shot-tabs');
+    const imgEl = document.getElementById('shot-img');
+    const capEl = document.getElementById('shot-caption');
+    function selectShot(i) {
+      imgEl.src = shots[i].src;
+      capEl.textContent = shots[i].caption;
+      [...tabsEl.children].forEach((b, idx) => b.classList.toggle('active', idx === i));
+    }
+    shots.forEach((s, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tab-btn' + (i === 0 ? ' active' : '');
+      btn.textContent = s.label;
+      btn.onclick = () => selectShot(i);
+      tabsEl.appendChild(btn);
+    });
+    selectShot(0);
+
+    fetch('https://api.github.com/repos/xhryzz/XhryzGames/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data || !Array.isArray(data.assets)) return;
+        const ver = String(data.tag_name || 'v3.3.0');
+        const setup = data.assets.find(a => a.name.toLowerCase().endsWith('-setup.exe'));
+        const portable = data.assets.find(a => a.name.toLowerCase() === 'xhryzgames.exe');
+        document.querySelectorAll('.js-version').forEach(el => el.textContent = ver.startsWith('v') ? ver : 'v' + ver);
+        if (setup) {
+          document.querySelectorAll('.js-setup-link').forEach(el => el.href = setup.browser_download_url);
+          if (setup.size) {
+            const mb = (setup.size / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB';
+            document.querySelectorAll('.js-size').forEach(el => el.textContent = mb);
+          }
+        }
+        if (portable) {
+          document.querySelectorAll('.js-portable-link').forEach(el => el.href = portable.browser_download_url);
+        }
+      }).catch(() => {});
+  </script>
+</body>
+</html>

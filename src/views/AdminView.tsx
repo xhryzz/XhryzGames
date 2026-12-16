@@ -10,6 +10,9 @@ import {
   Plus,
   Search,
   Crown,
+  Megaphone,
+  RotateCcw,
+  Trash2,
 } from "lucide-react";
 import { authService, getTrialDaysLeft } from "../lib/supabase";
 import type { AdminDashboardData, UserProfile } from "../types";
@@ -17,9 +20,10 @@ import { RockerSwitch } from "../components/RockerSwitch";
 
 interface AdminViewProps {
   onNotify: (tone: "ok" | "warn" | "error", title: string, detail?: string) => void;
+  onAnnouncementsChanged?: () => void;
 }
 
-type AdminSection = "users" | "keys" | "coupons";
+type AdminSection = "users" | "keys" | "coupons" | "announcements";
 
 function formatShortDate(iso: string): string {
   try {
@@ -33,7 +37,7 @@ function formatShortDate(iso: string): string {
   }
 }
 
-export function AdminView({ onNotify }: AdminViewProps) {
+export function AdminView({ onNotify, onAnnouncementsChanged }: AdminViewProps) {
   const prefersReduced = useReducedMotion();
   const [section, setSection] = useState<AdminSection>("users");
   const [data, setData] = useState<AdminDashboardData | null>(null);
@@ -60,6 +64,15 @@ export function AdminView({ onNotify }: AdminViewProps) {
   const [couponMaxUses, setCouponMaxUses] = useState("");
   const [couponExpires, setCouponExpires] = useState("");
   const [creatingCoupon, setCreatingCoupon] = useState(false);
+
+  // Live announcements form
+  const [annTitle, setAnnTitle] = useState("");
+  const [annMessage, setAnnMessage] = useState("");
+  const [annAudience, setAnnAudience] = useState<"all" | "trial" | "lifetime">("all");
+  const [annTone, setAnnTone] = useState<"ignition" | "nominal" | "neutral">("ignition");
+  const [annCtaLabel, setAnnCtaLabel] = useState("");
+  const [annCoupon, setAnnCoupon] = useState("");
+  const [creatingAnn, setCreatingAnn] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -116,6 +129,87 @@ export function AdminView({ onNotify }: AdminViewProps) {
       );
     } finally {
       setBusyUserId(null);
+    }
+  };
+
+  const handleResetHwid = async (user: UserProfile) => {
+    setBusyUserId(user.id);
+    try {
+      await authService.adminResetUserHwid(user.id);
+      await loadDashboard();
+      onNotify(
+        "ok",
+        "HWID reseteado",
+        `${user.email} ya puede vincular su cuenta en otro PC o tras formatear.`
+      );
+    } catch (err) {
+      onNotify(
+        "error",
+        "No se pudo resetear el HWID",
+        err instanceof Error ? err.message : "Error de servidor."
+      );
+    } finally {
+      setBusyUserId(null);
+    }
+  };
+
+  const handleCreateAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!annTitle.trim() || !annMessage.trim()) return;
+    setCreatingAnn(true);
+    try {
+      await authService.adminCreateAnnouncement({
+        title: annTitle,
+        message: annMessage,
+        audience: annAudience,
+        tone: annTone,
+        ctaLabel: annCtaLabel,
+        couponCode: annCoupon,
+      });
+      setAnnTitle("");
+      setAnnMessage("");
+      setAnnCtaLabel("");
+      setAnnCoupon("");
+      await loadDashboard();
+      onAnnouncementsChanged?.();
+      onNotify("ok", "Anuncio publicado", "Ya es visible en tiempo real dentro de la app.");
+    } catch (err) {
+      onNotify(
+        "error",
+        "No se pudo publicar el anuncio",
+        err instanceof Error ? err.message : "Revisa los campos."
+      );
+    } finally {
+      setCreatingAnn(false);
+    }
+  };
+
+  const handleToggleAnnouncement = async (id: string, active: boolean) => {
+    try {
+      await authService.adminToggleAnnouncement(id, active);
+      await loadDashboard();
+      onAnnouncementsChanged?.();
+    } catch (err) {
+      onNotify(
+        "error",
+        "Error al actualizar anuncio",
+        err instanceof Error ? err.message : "Error de servidor."
+      );
+    }
+  };
+
+  const handleDeleteAnnouncement = async (id: string) => {
+    try {
+      await authService.adminDeleteAnnouncement(id);
+      await loadDashboard();
+      onAnnouncementsChanged?.();
+      onNotify("ok", "Anuncio eliminado");
+    } catch (err) {
+      onNotify(
+        "error",
+        "Error al eliminar anuncio",
+        err instanceof Error ? err.message : "Error de servidor."
+      );
     }
   };
 
@@ -207,6 +301,7 @@ export function AdminView({ onNotify }: AdminViewProps) {
   const users = data?.users ?? [];
   const keys = data?.keys ?? [];
   const coupons = data?.coupons ?? [];
+  const announcements = data?.announcements ?? [];
 
   const totalUsers = users.length;
   const lifetimeCount = users.filter((u) => u.plan === "lifetime").length;
@@ -279,11 +374,12 @@ export function AdminView({ onNotify }: AdminViewProps) {
       </div>
 
       {/* Inner Section Tabs */}
-      <div className="px-6 border-b border-hairline bg-bay/30 flex items-center gap-1 shrink-0">
+      <div className="px-6 border-b border-hairline bg-bay/30 flex flex-wrap items-center gap-1 shrink-0">
         {[
           { id: "users" as const, label: `Usuarios (${users.length})`, icon: Users },
           { id: "keys" as const, label: `Keys de regalo (${keys.length})`, icon: KeyRound },
           { id: "coupons" as const, label: `Cupones (${coupons.length})`, icon: Tag },
+          { id: "announcements" as const, label: `Anuncios (${announcements.filter((a) => a.active).length})`, icon: Megaphone },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = section === tab.id;
@@ -443,6 +539,18 @@ export function AdminView({ onNotify }: AdminViewProps) {
                               >
                                 Revocar
                               </button>
+                              {u.hwid && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleResetHwid(u)}
+                                  title="Libera el equipo vinculado por si el usuario cambia o formatea su PC"
+                                  className="px-2 py-1 border border-hairline bg-chassis hover:border-nominal text-ink/75 hover:text-nominal text-[11px] font-mono inline-flex items-center gap-1 transition-colors disabled:opacity-35"
+                                >
+                                  <RotateCcw className="w-3 h-3" />
+                                  <span>Reset HWID</span>
+                                </button>
+                              )}
                             </div>
                           )}
                         </td>
@@ -786,6 +894,171 @@ export function AdminView({ onNotify }: AdminViewProps) {
                         className="py-8 text-center text-[12px] text-ink/50"
                       >
                         No hay cupones creados todavía.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* SECTION 4: LIVE GLOBAL ANNOUNCEMENTS */}
+        {section === "announcements" && (
+          <div className="space-y-5">
+            <form
+              onSubmit={handleCreateAnnouncement}
+              className="border border-hairline bg-bay/50 p-4 space-y-4"
+            >
+              <div>
+                <div className="text-[14px] font-medium text-ink">
+                  Publicar anuncio en vivo en la app
+                </div>
+                <p className="text-[12px] text-ink/55 mt-0.5">
+                  Aparecerá automáticamente arriba en XhryzGames para la audiencia que elijas (ej. ofertas solo a usuarios en prueba o avisos para todos).
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="space-y-1 lg:col-span-2">
+                  <label className="block text-[11px] text-ink/60">Título corto</label>
+                  <input
+                    type="text"
+                    value={annTitle}
+                    onChange={(e) => setAnnTitle(e.target.value)}
+                    placeholder="Ej. Oferta 48 horas"
+                    className="w-full bg-chassis border border-hairline px-2.5 py-1.5 text-[12px] text-ink placeholder:text-ink/35 focus:outline-none focus:border-ignition"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] text-ink/60">Audiencia</label>
+                  <select
+                    value={annAudience}
+                    onChange={(e) => setAnnAudience(e.target.value as "all" | "trial" | "lifetime")}
+                    className="w-full bg-chassis border border-hairline px-2.5 py-1.5 text-[12px] text-ink focus:outline-none focus:border-ignition"
+                  >
+                    <option value="all">Todos los usuarios</option>
+                    <option value="trial">Solo en prueba gratis</option>
+                    <option value="lifetime">Solo clientes Lifetime</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] text-ink/60">Estilo visual</label>
+                  <select
+                    value={annTone}
+                    onChange={(e) => setAnnTone(e.target.value as "ignition" | "nominal" | "neutral")}
+                    className="w-full bg-chassis border border-hairline px-2.5 py-1.5 text-[12px] text-ink focus:outline-none focus:border-ignition"
+                  >
+                    <option value="ignition">Oferta / Destacado (Naranja)</option>
+                    <option value="nominal">Novedad / Info (Verde)</option>
+                    <option value="neutral">Aviso discreto (Gris)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div className="space-y-1 md:col-span-2">
+                  <label className="block text-[11px] text-ink/60">Mensaje</label>
+                  <input
+                    type="text"
+                    value={annMessage}
+                    onChange={(e) => setAnnMessage(e.target.value)}
+                    placeholder="Ej. 30 % de descuento en la licencia de por vida usando el cupón XHRYZ30."
+                    className="w-full bg-chassis border border-hairline px-2.5 py-1.5 text-[12px] text-ink placeholder:text-ink/35 focus:outline-none focus:border-ignition"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] text-ink/60">Cupón (opcional)</label>
+                  <input
+                    type="text"
+                    value={annCoupon}
+                    onChange={(e) => setAnnCoupon(e.target.value.toUpperCase())}
+                    placeholder="Ej. XHRYZ30"
+                    className="w-full bg-chassis border border-hairline px-2.5 py-1.5 font-mono text-[12px] uppercase text-ink placeholder:text-ink/35 focus:outline-none focus:border-ignition"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] text-ink/60">Botón a Licencia (opcional)</label>
+                  <input
+                    type="text"
+                    value={annCtaLabel}
+                    onChange={(e) => setAnnCtaLabel(e.target.value)}
+                    placeholder="Ej. Ver oferta"
+                    className="w-full bg-chassis border border-hairline px-2.5 py-1.5 text-[12px] text-ink placeholder:text-ink/35 focus:outline-none focus:border-ignition"
+                  />
+                </div>
+              </div>
+
+              <motion.button
+                type="submit"
+                disabled={creatingAnn || !annTitle.trim() || !annMessage.trim()}
+                whileTap={prefersReduced ? undefined : { scale: 0.98 }}
+                className="px-4 py-2 bg-ignition hover:bg-[#ff6d38] text-chassis font-semibold text-[12px] inline-flex items-center gap-2 transition-colors disabled:opacity-45"
+              >
+                <Megaphone className="w-3.5 h-3.5" />
+                <span>{creatingAnn ? "Publicando..." : "Publicar anuncio"}</span>
+              </motion.button>
+            </form>
+
+            <div className="border border-hairline bg-chassis/60 overflow-x-auto">
+              <table className="w-full text-left border-collapse text-[12px]">
+                <thead>
+                  <tr className="border-b border-hairline bg-bay font-mono text-[11px] text-ink/50">
+                    <th className="py-2.5 px-4 font-normal">Anuncio</th>
+                    <th className="py-2.5 px-4 font-normal">Audiencia</th>
+                    <th className="py-2.5 px-4 font-normal">Cupón</th>
+                    <th className="py-2.5 px-4 font-normal text-right">Activo / Borrar</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline">
+                  {announcements.map((a) => (
+                    <tr key={a.id} className="hover:bg-bay/40">
+                      <td className="py-3 px-4">
+                        <div className="font-medium text-ink">{a.title}</div>
+                        <div className="text-[11px] text-ink/60 mt-0.5">{a.message}</div>
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[11px]">
+                        <span className="px-1.5 py-0.5 border border-hairline bg-bay text-ink/80">
+                          {a.audience === "all"
+                            ? "Todos"
+                            : a.audience === "trial"
+                            ? "Solo prueba"
+                            : "Solo Lifetime"}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[11px] text-nominal">
+                        {a.coupon_code ?? "--"}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center justify-end gap-3">
+                          <RockerSwitch
+                            checked={a.active}
+                            label={`Activar o pausar anuncio ${a.title}`}
+                            onChange={(v) => handleToggleAnnouncement(a.id, v)}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAnnouncement(a.id)}
+                            title="Eliminar anuncio"
+                            className="p-1.5 border border-hairline text-ink/45 hover:text-ignition hover:border-ignition transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {announcements.length === 0 && (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="py-8 text-center text-[12px] text-ink/50"
+                      >
+                        No hay anuncios publicados todavía.
                       </td>
                     </tr>
                   )}

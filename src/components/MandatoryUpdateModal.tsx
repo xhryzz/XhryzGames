@@ -115,7 +115,7 @@ export function MandatoryUpdateModal({ info }: MandatoryUpdateModalProps) {
           </div>
 
           <p className="text-[13px] text-ink/70 leading-relaxed">
-            Para seguir usando XhryzGames necesitas instalar la última versión. La descarga e instalación se completan automáticamente en 1 clic.
+            Para seguir usando XhryzGames necesitas instalar la última versión. Pulsa el botón y la app se descargará, se instalará en silencio y se reiniciará sola.
           </p>
 
           {notesLines.length > 0 && (
@@ -139,8 +139,8 @@ export function MandatoryUpdateModal({ info }: MandatoryUpdateModalProps) {
               <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
                 <span className="text-nominal">
                   {progress && progress.percent >= 100
-                    ? "Abriendo instalador..."
-                    : "Descargando instalador oficial..."}
+                    ? "Instalando en silencio y reiniciando..."
+                    : "Descargando actualización oficial..."}
                 </span>
                 <span className="text-ink">
                   {progress ? `${progress.percent}%` : "0%"}

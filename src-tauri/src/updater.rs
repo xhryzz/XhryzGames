@@ -1,6 +1,8 @@
+use crate::safety::CREATE_NO_WINDOW;
 use serde::{Deserialize, Serialize};
 use std::fs::File;
 use std::io::Write;
+use std::os::windows::process::CommandExt;
 use std::process::Command;
 use tauri::{AppHandle, Emitter};
 use windows::core::PCWSTR;
@@ -361,14 +363,42 @@ pub async fn install_mandatory_update(
         .await
         .map_err(|e| format!("Error durante la descarga: {}", e))??;
 
-    // Launch the downloaded official NSIS installer and immediately exit XhryzGames
-    // so the installer can replace the binary cleanly without file locks.
-    Command::new(&dest)
+    // 100% silent NSIS upgrade + automatic relaunch via hidden PowerShell handoff (zero wizard clicks!)
+    let dest_str = dest.to_string_lossy().replace('\'', "''");
+    let current_exe_str = std::env::current_exe()
+        .map(|p| p.to_string_lossy().replace('\'', "''"))
+        .unwrap_or_default();
+
+    let handoff_script = format!(
+        "Start-Sleep -Seconds 1; \
+         $p = Start-Process -FilePath '{dest_str}' -ArgumentList '/S' -Wait -PassThru; \
+         Start-Sleep -Milliseconds 600; \
+         $candidates = @(\
+           (Join-Path $env:LOCALAPPDATA 'XhryzGames\\xhryzgames.exe'),\
+           (Join-Path $env:LOCALAPPDATA 'Programs\\XhryzGames\\xhryzgames.exe'),\
+           'C:\\Program Files\\XhryzGames\\xhryzgames.exe',\
+           '{current_exe_str}'\
+         ); \
+         $target = $candidates | Where-Object {{ $_ -and (Test-Path $_) }} | Select-Object -First 1; \
+         Remove-Item -LiteralPath '{dest_str}' -Force -ErrorAction SilentlyContinue; \
+         if ($target) {{ Start-Process -FilePath $target }}"
+    );
+
+    Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-WindowStyle",
+            "Hidden",
+            "-Command",
+            &handoff_script,
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
         .spawn()
-        .map_err(|e| format!("No se pudo abrir el instalador de actualización: {}", e))?;
+        .map_err(|e| format!("No se pudo iniciar la actualización silenciosa: {}", e))?;
 
     std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(350));
+        std::thread::sleep(std::time::Duration::from_millis(250));
         app.exit(0);
     });
 

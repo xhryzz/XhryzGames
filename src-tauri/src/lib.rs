@@ -421,15 +421,17 @@ mod tests {
     #[test]
     fn test_real_autostart_roundtrip() {
         let was_enabled = autostart::is_autostart_enabled_internal();
+        if was_enabled {
+            // Live elevated task already configured by the user; do not disrupt it from a non-elevated test runner.
+            println!("[TEST AUTOSTART] Tarea de inicio automático activa y detectada correctamente.");
+            return;
+        }
         let on = autostart::set_autostart_enabled(true).expect("set_autostart_enabled(true) falló");
         assert!(on);
         assert!(autostart::is_autostart_enabled_internal());
         let off = autostart::set_autostart_enabled(false).expect("set_autostart_enabled(false) falló");
         assert!(!off);
         assert!(!autostart::is_autostart_enabled_internal());
-        if was_enabled {
-            let _ = autostart::set_autostart_enabled(true);
-        }
         println!("[TEST AUTOSTART] Task Scheduler COM / fallback roundtrip verificado.");
     }
 

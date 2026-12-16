@@ -36,55 +36,218 @@ fn default_true() -> bool {
     true
 }
 
-/// Popular PC game executables recognized automatically by Auto-Turbo even if not scanned from Steam/Epic/Riot.
+/// Curated +120 popular PC game executables recognized automatically by Auto-Turbo
+/// (plus automatic Unreal Engine *-Win64-Shipping.exe & Minecraft Java javaw.exe heuristics).
 const KNOWN_AUTO_GAME_EXES: &[(&str, &str)] = &[
+    // Riot / Shooters competitivos
     ("valorant-win64-shipping.exe", "VALORANT"),
+    ("league of legends.exe", "League of Legends"),
     ("fortniteclient-win64-shipping.exe", "Fortnite"),
     ("cs2.exe", "Counter-Strike 2"),
     ("csgo.exe", "Counter-Strike"),
-    ("league of legends.exe", "League of Legends"),
+    ("r5apex.exe", "Apex Legends"),
+    ("r5apex_dx12.exe", "Apex Legends"),
+    ("overwatch.exe", "Overwatch 2"),
+    ("cod.exe", "Call of Duty"),
+    ("modernwarfare.exe", "Call of Duty"),
+    ("blackopscoldwar.exe", "Call of Duty: Cold War"),
+    ("rainbowsix.exe", "Rainbow Six Siege"),
+    ("rainbowsix_dx11.exe", "Rainbow Six Siege"),
+    ("rainbowsix_vulkan.exe", "Rainbow Six Siege"),
+    ("tslgame.exe", "PUBG: Battlegrounds"),
+    ("discovery.exe", "THE FINALS"),
+    ("deltaforceclient-win64-shipping.exe", "Delta Force"),
+    ("uagame.exe", "Arena Breakout: Infinite"),
+    ("fragpunk.exe", "FragPunk"),
+    ("marvel-win64-shipping.exe", "Marvel Rivals"),
+    ("project8.exe", "Deadlock"),
+    ("tf_win64.exe", "Team Fortress 2"),
+    ("tf.exe", "Team Fortress 2"),
+    ("hl2.exe", "Half-Life 2 / Source"),
+    ("left4dead2.exe", "Left 4 Dead 2"),
+    ("gmod.exe", "Garry's Mod"),
+    ("escapefromtarkov.exe", "Escape from Tarkov"),
+    ("huntgame.exe", "Hunt: Showdown"),
+    ("dayz_x64.exe", "DayZ"),
+    ("squadgame.exe", "Squad"),
+    ("hll-win64-shipping.exe", "Hell Let Loose"),
+    ("bf2042.exe", "Battlefield 2042"),
+    ("bfv.exe", "Battlefield V"),
+    ("bf1.exe", "Battlefield 1"),
+    ("bf4.exe", "Battlefield 4"),
+    ("destiny2.exe", "Destiny 2"),
+    ("warframe.x64.exe", "Warframe"),
+    ("helldivers2.exe", "Helldivers 2"),
+    ("paladins.exe", "Paladins"),
+    ("splitgate.exe", "Splitgate"),
+    // Sandbox / Supervivencia / Coop
     ("minecraft.windows.exe", "Minecraft Bedrock"),
     ("robloxplayerbeta.exe", "Roblox"),
     ("gta5.exe", "GTA V"),
     ("gta5_enhanced.exe", "GTA V Enhanced"),
     ("fivem_gtaprocess.exe", "FiveM (GTA V)"),
-    ("r5apex.exe", "Apex Legends"),
-    ("r5apex_dx12.exe", "Apex Legends"),
-    ("rocketleague.exe", "Rocket League"),
-    ("rustclient.exe", "Rust"),
-    ("overwatch.exe", "Overwatch 2"),
-    ("cod.exe", "Call of Duty"),
-    ("eldenring.exe", "Elden Ring"),
-    ("cyberpunk2077.exe", "Cyberpunk 2077"),
+    ("fivem_b2802_gtaprocess.exe", "FiveM (GTA V)"),
+    ("fivem_b2944_gtaprocess.exe", "FiveM (GTA V)"),
+    ("fivem_b3095_gtaprocess.exe", "FiveM (GTA V)"),
     ("rdr2.exe", "Red Dead Redemption 2"),
-    ("tslgame.exe", "PUBG: Battlegrounds"),
-    ("rainbowsix.exe", "Rainbow Six Siege"),
-    ("rainbowsix_dx11.exe", "Rainbow Six Siege"),
-    ("dota2.exe", "Dota 2"),
-    ("geometrydash.exe", "Geometry Dash"),
-    ("terraria.exe", "Terraria"),
-    ("deadbydaylight-win64-shipping.exe", "Dead by Daylight"),
-    ("escapefromtarkov.exe", "Escape from Tarkov"),
-    ("helldivers2.exe", "Helldivers 2"),
-    ("marvel-win64-shipping.exe", "Marvel Rivals"),
-    ("fc24.exe", "EA SPORTS FC 24"),
-    ("fc25.exe", "EA SPORTS FC 25"),
-    ("genshinimpact.exe", "Genshin Impact"),
-    ("starrail.exe", "Honkai: Star Rail"),
+    ("rustclient.exe", "Rust"),
     ("palworld-win64-shipping.exe", "Palworld"),
+    ("shootergame.exe", "ARK: Survival Evolved"),
+    ("arkascended.exe", "ARK: Survival Ascended"),
+    ("valheim.exe", "Valheim"),
+    ("subnautica.exe", "Subnautica"),
+    ("theforest.exe", "The Forest"),
+    ("sonsoftheforest.exe", "Sons of the Forest"),
+    ("phasmophobia.exe", "Phasmophobia"),
+    ("lethal company.exe", "Lethal Company"),
+    ("repo.exe", "R.E.P.O."),
+    ("content warning.exe", "Content Warning"),
+    ("schedule i.exe", "Schedule I"),
     ("among us.exe", "Among Us"),
     ("fallguys_client_game.exe", "Fall Guys"),
-    ("lethal company.exe", "Lethal Company"),
-    ("baldursgate3.exe", "Baldur's Gate 3"),
-    ("bg3_dx11.exe", "Baldur's Gate 3"),
+    ("deadbydaylight-win64-shipping.exe", "Dead by Daylight"),
+    ("seaofthieves.exe", "Sea of Thieves"),
+    ("fsd-win64-shipping.exe", "Deep Rock Galactic"),
+    ("terraria.exe", "Terraria"),
+    ("stardew valley.exe", "Stardew Valley"),
+    ("satisfactory.exe", "Satisfactory"),
+    ("factorio.exe", "Factorio"),
+    ("rimworldwin64.exe", "RimWorld"),
+    ("projectzomboid64.exe", "Project Zomboid"),
+    ("7daystodie.exe", "7 Days to Die"),
+    ("enshrouded.exe", "Enshrouded"),
+    ("raft.exe", "Raft"),
+    ("greenhell.exe", "Green Hell"),
+    ("vrising.exe", "V Rising"),
+    // Deportes / Conducción
+    ("rocketleague.exe", "Rocket League"),
+    ("fc24.exe", "EA SPORTS FC 24"),
+    ("fc25.exe", "EA SPORTS FC 25"),
+    ("fc26.exe", "EA SPORTS FC 26"),
+    ("fifa23.exe", "FIFA 23"),
+    ("nba2k24.exe", "NBA 2K24"),
+    ("nba2k25.exe", "NBA 2K25"),
+    ("forzahorizon5.exe", "Forza Horizon 5"),
+    ("forzahorizon4.exe", "Forza Horizon 4"),
+    ("acs.exe", "Assetto Corsa"),
+    ("ac2-win64-shipping.exe", "Assetto Corsa Competizione"),
+    ("eurotrucks2.exe", "Euro Truck Simulator 2"),
+    ("amtrucks.exe", "American Truck Simulator"),
+    ("beamng.drive.x64.exe", "BeamNG.drive"),
+    ("f1_24.exe", "F1 24"),
+    ("f1_23.exe", "F1 23"),
+    ("needforspeedunbound.exe", "Need for Speed Unbound"),
+    ("fm.exe", "Football Manager"),
+    // RPG / Mundo Abierto / AAA
+    ("eldenring.exe", "Elden Ring"),
+    ("darksoulsiii.exe", "Dark Souls III"),
+    ("sekiro.exe", "Sekiro"),
+    ("cyberpunk2077.exe", "Cyberpunk 2077"),
     ("witcher3.exe", "The Witcher 3"),
-    ("hl2.exe", "Half-Life 2 / Source"),
-    ("tf_win64.exe", "Team Fortress 2"),
-    ("destiny2.exe", "Destiny 2"),
-    ("warframe.x64.exe", "Warframe"),
+    ("bg3.exe", "Baldur's Gate 3"),
+    ("bg3_dx11.exe", "Baldur's Gate 3"),
+    ("hogwartslegacy.exe", "Hogwarts Legacy"),
+    ("skyrimse.exe", "Skyrim Special Edition"),
+    ("fallout4.exe", "Fallout 4"),
+    ("starfield.exe", "Starfield"),
+    ("gow.exe", "God of War"),
+    ("gowr.exe", "God of War Ragnarök"),
+    ("spider-man.exe", "Marvel's Spider-Man"),
+    ("ghostoftsushima.exe", "Ghost of Tsushima"),
+    ("tlou-i.exe", "The Last of Us Part I"),
+    ("re4.exe", "Resident Evil 4"),
+    ("re2.exe", "Resident Evil 2"),
+    ("monsterhunterworld.exe", "Monster Hunter: World"),
+    ("monsterhunterwilds.exe", "Monster Hunter Wilds"),
+    ("b1-win64-shipping.exe", "Black Myth: Wukong"),
+    ("diablo iv.exe", "Diablo IV"),
+    ("pathofexile.exe", "Path of Exile"),
+    ("pathofexile_x64.exe", "Path of Exile"),
+    ("pathofexilesteam.exe", "Path of Exile"),
+    ("pathofexile2.exe", "Path of Exile 2"),
+    // MOBA / MMO / Gacha / Indie / Emuladores
+    ("dota2.exe", "Dota 2"),
+    ("smite.exe", "SMITE"),
+    ("brawlhalla.exe", "Brawlhalla"),
+    ("wow.exe", "World of Warcraft"),
+    ("wowclassic.exe", "World of Warcraft Classic"),
+    ("ffxiv_dx11.exe", "Final Fantasy XIV"),
+    ("lostark.exe", "Lost Ark"),
+    ("blackdesert64.exe", "Black Desert"),
+    ("genshinimpact.exe", "Genshin Impact"),
+    ("starrail.exe", "Honkai: Star Rail"),
+    ("zenlesszonezero.exe", "Zenless Zone Zero"),
+    ("client-win64-shipping.exe", "Wuthering Waves"),
     ("aces.exe", "War Thunder"),
     ("worldoftanks.exe", "World of Tanks"),
+    ("worldofwarships.exe", "World of Warships"),
+    ("geometrydash.exe", "Geometry Dash"),
+    ("osu!.exe", "osu!"),
+    ("hollow_knight.exe", "Hollow Knight"),
+    ("celeste.exe", "Celeste"),
+    ("hades.exe", "Hades"),
+    ("hades2.exe", "Hades II"),
+    ("cuphead.exe", "Cuphead"),
+    ("vampiresurvivors.exe", "Vampire Survivors"),
+    ("brotato.exe", "Brotato"),
+    ("deadcells.exe", "Dead Cells"),
+    ("risk of rain 2.exe", "Risk of Rain 2"),
+    ("ts4_x64.exe", "The Sims 4"),
+    ("cities2.exe", "Cities: Skylines II"),
+    ("cities.exe", "Cities: Skylines"),
+    ("hd-player.exe", "BlueStacks (Android)"),
+    ("dnplayer.exe", "LDPlayer (Android)"),
 ];
+
+/// Heuristics to catch brand-new Unreal Engine 4/5 games (*-Win64-Shipping.exe),
+/// FiveM builds (FiveM_*GTAProcess.exe), and Minecraft Java (javaw.exe with minecraft cmdline) automatically.
+fn detect_heuristic_game(proc_info: &sysinfo::Process) -> Option<(String, String)> {
+    let raw = proc_info.name().to_string_lossy().to_string();
+    let lower = raw.to_lowercase();
+
+    // 1. Minecraft Java Edition (Vanilla, Forge, Fabric, OptiFine, Lunar, Badlion, Prism, TLauncher)
+    if lower == "javaw.exe" || lower == "java.exe" {
+        let cmd_joined = proc_info
+            .cmd()
+            .iter()
+            .map(|s| s.to_string_lossy().to_lowercase())
+            .collect::<Vec<_>>()
+            .join(" ");
+        if cmd_joined.contains("minecraft")
+            || cmd_joined.contains("mojang")
+            || cmd_joined.contains("net.fabricmc")
+            || cmd_joined.contains("minecraftforge")
+            || cmd_joined.contains("neoforged")
+            || cmd_joined.contains("lunarclient")
+            || cmd_joined.contains("badlion")
+        {
+            return Some(("Minecraft Java".to_string(), raw));
+        }
+        return None;
+    }
+
+    // 2. Any FiveM versioned process (FiveM_bXXXX_GTAProcess.exe)
+    if lower.starts_with("fivem_") && lower.ends_with("gtaprocess.exe") {
+        return Some(("FiveM (GTA V)".to_string(), raw));
+    }
+
+    // 3. Almost every Unreal Engine 4 / 5 PC game uses <GameName>-Win64-Shipping.exe
+    if lower.ends_with("-win64-shipping.exe") && !lower.contains("crashreport") {
+        let stem = raw
+            .strip_suffix("-Win64-Shipping.exe")
+            .or_else(|| raw.strip_suffix("-win64-shipping.exe"))
+            .unwrap_or(&raw)
+            .replace('_', " ");
+        let pretty = if stem.trim().len() >= 2 {
+            stem.trim().to_string()
+        } else {
+            raw.clone()
+        };
+        return Some((pretty, raw));
+    }
+
+    None
+}
 
 const ULTIMATE_PERF_GUID: &str = "e9a42b02-d5df-448d-aa00-03f14749eb61";
 const HIGH_PERF_GUID: &str = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
@@ -948,9 +1111,9 @@ pub fn start_auto_game_watcher(app: AppHandle) {
             game_map.insert(exe.to_lowercase(), (*title).to_string());
         }
 
-        let mut sys = System::new_with_specifics(
-            RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing()),
-        );
+        let proc_kind =
+            ProcessRefreshKind::nothing().with_cmd(sysinfo::UpdateKind::OnlyIfNotSet);
+        let mut sys = System::new_with_specifics(RefreshKind::nothing().with_processes(proc_kind));
         let mut loops = 0u64;
 
         loop {
@@ -974,23 +1137,22 @@ pub fn start_auto_game_watcher(app: AppHandle) {
                 continue;
             }
 
-            // Periodically merge user's scanned/custom games
+            // Periodically merge user's scanned/custom games (skip generic javaw.exe so heuristic verifies Minecraft cmdline)
             if loops == 1 || loops % 20 == 0 {
                 for g in crate::games::scan_installed_games_internal() {
                     if let Some(exe) = g.exe_name {
                         let lower = exe.to_lowercase();
-                        if !PROTECTED_SYSTEM_PROCESSES.contains(&lower.as_str()) {
+                        if !PROTECTED_SYSTEM_PROCESSES.contains(&lower.as_str())
+                            && lower != "javaw.exe"
+                            && lower != "java.exe"
+                        {
                             game_map.entry(lower).or_insert(g.name);
                         }
                     }
                 }
             }
 
-            sys.refresh_processes_specifics(
-                ProcessesToUpdate::All,
-                true,
-                ProcessRefreshKind::nothing(),
-            );
+            sys.refresh_processes_specifics(ProcessesToUpdate::All, true, proc_kind);
 
             let mut matched: Option<(String, String)> = None;
             for proc_info in sys.processes().values() {
@@ -998,6 +1160,10 @@ pub fn start_auto_game_watcher(app: AppHandle) {
                 let lower = raw.to_lowercase();
                 if let Some(title) = game_map.get(&lower) {
                     matched = Some((title.clone(), raw));
+                    break;
+                }
+                if let Some(found) = detect_heuristic_game(proc_info) {
+                    matched = Some(found);
                     break;
                 }
             }

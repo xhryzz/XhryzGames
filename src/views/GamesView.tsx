@@ -15,13 +15,20 @@ interface GamesViewProps {
   onLaunchGame: (game: DetectedGame) => void;
 }
 
-const PLATFORMS = [
+const PREFERRED_PLATFORM_ORDER = [
   "Todos",
   "Steam",
   "Epic Games",
   "Riot Games",
+  "Minecraft",
+  "Roblox",
+  "Xbox / Game Pass",
+  "Battle.net",
+  "EA App",
+  "Ubisoft",
+  "GOG",
   "Personalizado",
-] as const;
+];
 
 export function GamesView({
   games,
@@ -44,6 +51,12 @@ export function GamesView({
     }
   }, []);
 
+  // Show only platforms that actually have games installed (plus Todos) to keep toolbar ultra-clean
+  const visiblePlatforms = PREFERRED_PLATFORM_ORDER.filter(
+    (plat) =>
+      plat === "Todos" || games.some((g) => g.platform === plat)
+  );
+
   const filtered = games.filter((g) => {
     const matchesPlatform =
       platformFilter === "Todos" || g.platform === platformFilter;
@@ -62,7 +75,7 @@ export function GamesView({
             Biblioteca de juegos
           </h1>
           <p className="text-[13px] text-ink/60 mt-0.5">
-            Inicia cualquier juego con temporizador 0.50 ms, prioridad Alta, Guardia de RAM y Modo Eco en navegadores (sin cerrar Chrome).
+            Detecta automáticamente Steam, Epic, Riot, Minecraft, Roblox, Xbox Game Pass, Battle.net, EA, Ubisoft, GOG y cualquier .exe que añadas.
           </p>
         </div>
 
@@ -113,7 +126,7 @@ export function GamesView({
       {/* Filter & Search Toolbar */}
       <div className="px-6 py-3 border-b border-hairline bg-bay/50 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div className="flex flex-wrap items-center border border-hairline divide-x divide-hairline bg-chassis">
-          {PLATFORMS.map((plat) => {
+          {visiblePlatforms.map((plat) => {
             const active = platformFilter === plat;
             const count =
               plat === "Todos"

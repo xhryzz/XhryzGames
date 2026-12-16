@@ -475,12 +475,372 @@ fn scan_riot_games() -> Vec<DetectedGame> {
     games
 }
 
+fn scan_roblox_games() -> Vec<DetectedGame> {
+    let mut games = Vec::new();
+    let mut bases = Vec::new();
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        bases.push(PathBuf::from(local).join("Roblox").join("Versions"));
+    }
+    bases.push(PathBuf::from("C:\\Program Files (x86)\\Roblox\\Versions"));
+    bases.push(PathBuf::from("C:\\Program Files\\Roblox\\Versions"));
+
+    for base in bases {
+        let Ok(entries) = fs::read_dir(&base) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let p = entry.path().join("RobloxPlayerBeta.exe");
+            if p.exists() && p.is_file() {
+                games.push(DetectedGame {
+                    id: "roblox-player".to_string(),
+                    name: "Roblox".to_string(),
+                    platform: "Roblox".to_string(),
+                    install_dir: entry.path().to_string_lossy().to_string(),
+                    launch_target: p.to_string_lossy().to_string(),
+                    launch_kind: "exe".to_string(),
+                    exe_name: Some("RobloxPlayerBeta.exe".to_string()),
+                    size_gb: None,
+                });
+                return games;
+            }
+        }
+    }
+    games
+}
+
+fn scan_minecraft_games() -> Vec<DetectedGame> {
+    let mut games = Vec::new();
+    let local = std::env::var("LOCALAPPDATA").unwrap_or_default();
+    let roaming = std::env::var("APPDATA").unwrap_or_default();
+
+    let candidates: Vec<(&str, &str, PathBuf, &str)> = vec![
+        (
+            "minecraft-official",
+            "Minecraft Launcher",
+            PathBuf::from("C:\\XboxGames\\Minecraft Launcher\\Content\\Minecraft.exe"),
+            "javaw.exe",
+        ),
+        (
+            "minecraft-official-pf",
+            "Minecraft Launcher",
+            PathBuf::from("C:\\Program Files (x86)\\Minecraft Launcher\\MinecraftLauncher.exe"),
+            "javaw.exe",
+        ),
+        (
+            "minecraft-lunar",
+            "Minecraft (Lunar Client)",
+            PathBuf::from(&local).join("Programs\\launcher\\Lunar Client.exe"),
+            "javaw.exe",
+        ),
+        (
+            "minecraft-badlion",
+            "Minecraft (Badlion Client)",
+            PathBuf::from(&local).join("Programs\\Badlion Client\\Badlion Client.exe"),
+            "javaw.exe",
+        ),
+        (
+            "minecraft-prism",
+            "Minecraft (Prism Launcher)",
+            PathBuf::from(&local).join("Programs\\PrismLauncher\\prismlauncher.exe"),
+            "javaw.exe",
+        ),
+        (
+            "minecraft-modrinth",
+            "Minecraft (Modrinth App)",
+            PathBuf::from(&local).join("Programs\\Modrinth App\\Modrinth App.exe"),
+            "javaw.exe",
+        ),
+        (
+            "minecraft-tlauncher",
+            "Minecraft (TLauncher)",
+            PathBuf::from(&roaming).join(".minecraft\\TLauncher.exe"),
+            "javaw.exe",
+        ),
+    ];
+
+    let mut seen_official = false;
+    for (id, name, path, target_exe) in candidates {
+        if id.starts_with("minecraft-official") && seen_official {
+            continue;
+        }
+        if path.exists() && path.is_file() {
+            if id.starts_with("minecraft-official") {
+                seen_official = true;
+            }
+            games.push(DetectedGame {
+                id: id.to_string(),
+                name: name.to_string(),
+                platform: "Minecraft".to_string(),
+                install_dir: path
+                    .parent()
+                    .map(|p| p.to_string_lossy().to_string())
+                    .unwrap_or_default(),
+                launch_target: path.to_string_lossy().to_string(),
+                launch_kind: "exe".to_string(),
+                exe_name: Some(target_exe.to_string()),
+                size_gb: None,
+            });
+        }
+    }
+
+    // Minecraft Bedrock UWP check
+    if !local.is_empty() {
+        let uwp_pkg = PathBuf::from(&local).join("Packages\\Microsoft.MinecraftUWP_8wekyb3d8bbwe");
+        if uwp_pkg.exists() {
+            games.push(DetectedGame {
+                id: "minecraft-bedrock".to_string(),
+                name: "Minecraft Bedrock".to_string(),
+                platform: "Minecraft".to_string(),
+                install_dir: uwp_pkg.to_string_lossy().to_string(),
+                launch_target: "minecraft://".to_string(),
+                launch_kind: "uri".to_string(),
+                exe_name: Some("Minecraft.Windows.exe".to_string()),
+                size_gb: None,
+            });
+        }
+    }
+
+    games
+}
+
+fn scan_xbox_gamepass_games() -> Vec<DetectedGame> {
+    let mut games = Vec::new();
+    for drive in 'C'..='Z' {
+        let root = PathBuf::from(format!("{}:\\XboxGames", drive));
+        let Ok(entries) = fs::read_dir(&root) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let game_root = entry.path();
+            if !game_root.is_dir() {
+                continue;
+            }
+            let content_dir = game_root.join("Content");
+            let scan_dir = if content_dir.exists() {
+                content_dir
+            } else {
+                game_root.clone()
+            };
+            let folder_name = game_root
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
+            if folder_name.is_empty()
+                || folder_name.eq_ignore_ascii_case("GameSave")
+                || folder_name.eq_ignore_ascii_case("Minecraft Launcher")
+            {
+                continue;
+            }
+            let Some(exe_path) = find_likely_game_exe(&scan_dir) else {
+                continue;
+            };
+            let exe_name = exe_path
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string());
+            games.push(DetectedGame {
+                id: format!("xbox-{}", folder_name.to_lowercase().replace(' ', "-")),
+                name: folder_name,
+                platform: "Xbox / Game Pass".to_string(),
+                install_dir: scan_dir.to_string_lossy().to_string(),
+                launch_target: exe_path.to_string_lossy().to_string(),
+                launch_kind: "exe".to_string(),
+                exe_name,
+                size_gb: None,
+            });
+        }
+    }
+    games
+}
+
+fn scan_gog_games() -> Vec<DetectedGame> {
+    let mut games = Vec::new();
+    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let Ok(gog_root) =
+        hklm.open_subkey_with_flags("SOFTWARE\\WOW6432Node\\GOG.com\\Games", KEY_READ)
+    else {
+        return games;
+    };
+
+    for sub in gog_root.enum_keys().flatten() {
+        let Ok(key) = gog_root.open_subkey_with_flags(&sub, KEY_READ) else {
+            continue;
+        };
+        let name = key.get_value::<String, _>("gameName").unwrap_or_default();
+        let path_str = key.get_value::<String, _>("path").unwrap_or_default();
+        let exe_str = key.get_value::<String, _>("exe").unwrap_or_default();
+        if name.is_empty() || path_str.is_empty() {
+            continue;
+        }
+        let dir = PathBuf::from(&path_str);
+        if !dir.exists() {
+            continue;
+        }
+        let exe_path = if !exe_str.is_empty() && Path::new(&exe_str).exists() {
+            PathBuf::from(&exe_str)
+        } else if let Some(found) = find_likely_game_exe(&dir) {
+            found
+        } else {
+            continue;
+        };
+        let exe_name = exe_path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string());
+        games.push(DetectedGame {
+            id: format!("gog-{}", sub),
+            name,
+            platform: "GOG".to_string(),
+            install_dir: path_str,
+            launch_target: exe_path.to_string_lossy().to_string(),
+            launch_kind: "exe".to_string(),
+            exe_name,
+            size_gb: None,
+        });
+    }
+    games
+}
+
+fn scan_ubisoft_games() -> Vec<DetectedGame> {
+    let mut games = Vec::new();
+    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let Ok(ubi_root) = hklm.open_subkey_with_flags(
+        "SOFTWARE\\WOW6432Node\\Ubisoft\\Launcher\\Installs",
+        KEY_READ,
+    ) else {
+        return games;
+    };
+
+    for sub in ubi_root.enum_keys().flatten() {
+        let Ok(key) = ubi_root.open_subkey_with_flags(&sub, KEY_READ) else {
+            continue;
+        };
+        let install_dir = key.get_value::<String, _>("InstallDir").unwrap_or_default();
+        let dir = PathBuf::from(install_dir.trim_end_matches(['\\', '/']));
+        if !dir.exists() {
+            continue;
+        }
+        let name = dir
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| format!("Ubisoft Game {}", sub));
+        let Some(exe_path) = find_likely_game_exe(&dir) else {
+            continue;
+        };
+        let exe_name = exe_path
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string());
+        games.push(DetectedGame {
+            id: format!("ubisoft-{}", sub),
+            name,
+            platform: "Ubisoft".to_string(),
+            install_dir: dir.to_string_lossy().to_string(),
+            launch_target: format!("uplay://launch/{}/0", sub),
+            launch_kind: "uri".to_string(),
+            exe_name,
+            size_gb: None,
+        });
+    }
+    games
+}
+
+/// Scans Battle.net (Blizzard) & EA App games from Windows Uninstall registry keys.
+fn scan_battlenet_and_ea_games() -> Vec<DetectedGame> {
+    let mut games = Vec::new();
+    let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let roots = [
+        "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall",
+    ];
+
+    for root_path in roots {
+        let Ok(uninstall) = hklm.open_subkey_with_flags(root_path, KEY_READ) else {
+            continue;
+        };
+        for sub in uninstall.enum_keys().flatten() {
+            let Ok(entry) = uninstall.open_subkey_with_flags(&sub, KEY_READ) else {
+                continue;
+            };
+            let publisher = entry.get_value::<String, _>("Publisher").unwrap_or_default();
+            let pub_lower = publisher.to_lowercase();
+            let platform = if pub_lower.contains("blizzard") {
+                "Battle.net"
+            } else if pub_lower.contains("electronic arts") || pub_lower == "ea" {
+                "EA App"
+            } else {
+                continue;
+            };
+
+            let display_name = entry
+                .get_value::<String, _>("DisplayName")
+                .unwrap_or_default();
+            let name_lower = display_name.to_lowercase();
+            if display_name.is_empty()
+                || name_lower.contains("battle.net")
+                || name_lower.contains("ea app")
+                || name_lower.contains("origin")
+                || name_lower.contains("anticheat")
+                || name_lower.contains("redistributable")
+            {
+                continue;
+            }
+
+            let install_loc = entry
+                .get_value::<String, _>("InstallLocation")
+                .unwrap_or_default();
+            let dir = PathBuf::from(install_loc.trim().trim_matches('"'));
+            if !dir.exists() || !dir.is_dir() {
+                continue;
+            }
+
+            let Some(exe_path) = find_likely_game_exe(&dir) else {
+                continue;
+            };
+            let exe_name = exe_path
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string());
+
+            games.push(DetectedGame {
+                id: format!(
+                    "{}-{}",
+                    platform.to_lowercase().replace([' ', '.'], ""),
+                    sub.to_lowercase()
+                ),
+                name: display_name,
+                platform: platform.to_string(),
+                install_dir: dir.to_string_lossy().to_string(),
+                launch_target: exe_path.to_string_lossy().to_string(),
+                launch_kind: "exe".to_string(),
+                exe_name,
+                size_gb: None,
+            });
+        }
+    }
+
+    games
+}
+
 pub fn scan_installed_games_internal() -> Vec<DetectedGame> {
+    let mut raw = Vec::new();
+    raw.extend(scan_steam_games());
+    raw.extend(scan_epic_games());
+    raw.extend(scan_riot_games());
+    raw.extend(scan_minecraft_games());
+    raw.extend(scan_roblox_games());
+    raw.extend(scan_xbox_gamepass_games());
+    raw.extend(scan_battlenet_and_ea_games());
+    raw.extend(scan_ubisoft_games());
+    raw.extend(scan_gog_games());
+    raw.extend(load_custom_games());
+
+    // Deduplicate across stores by lowercased display name while preserving first-priority store entry
+    let mut seen_names = HashSet::new();
     let mut all = Vec::new();
-    all.extend(scan_steam_games());
-    all.extend(scan_epic_games());
-    all.extend(scan_riot_games());
-    all.extend(load_custom_games());
+    for g in raw {
+        let key = g.name.trim().to_lowercase();
+        if seen_names.insert(key) {
+            all.push(g);
+        }
+    }
+
     all.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     all
 }

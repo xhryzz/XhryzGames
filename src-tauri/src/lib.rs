@@ -1,3 +1,4 @@
+mod auth;
 mod booster;
 mod games;
 mod latency;
@@ -263,6 +264,11 @@ pub fn run() {
             focus_main_window,
             minimize_to_tray,
             open_external_url,
+            // Auth & HWID
+            auth::get_machine_hwid,
+            auth::save_auth_session,
+            auth::load_auth_session,
+            auth::clear_auth_session,
             // Telemetry
             telemetry::get_telemetry,
             // Latency & Timer Resolution

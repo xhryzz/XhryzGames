@@ -2,6 +2,9 @@
 node_modules/
 dist/
 *.local
+.env
+.env.*
+!.env.example
 
 # Rust / Tauri build outputs
 src-tauri/target/

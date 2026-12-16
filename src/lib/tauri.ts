@@ -13,6 +13,7 @@ import type {
   RestoreResult,
   RunningAppInfo,
   SafetyStatus,
+  StoredSession,
   TelemetrySnapshot,
   TimerResolutionInfo,
   TurboBoostResult,
@@ -30,6 +31,11 @@ export const api = {
   focusMainWindow: () => invoke<void>("focus_main_window"),
   minimizeToTray: () => invoke<void>("minimize_to_tray"),
   openExternalUrl: (url: string) => invoke<void>("open_external_url", { url }),
+  getMachineHwid: () => invoke<string>("get_machine_hwid"),
+  saveAuthSession: (accessToken: string, refreshToken: string) =>
+    invoke<void>("save_auth_session", { accessToken, refreshToken }),
+  loadAuthSession: () => invoke<StoredSession | null>("load_auth_session"),
+  clearAuthSession: () => invoke<void>("clear_auth_session"),
   getTelemetry: () => invoke<TelemetrySnapshot>("get_telemetry"),
 
   getTimerResolution: () => invoke<TimerResolutionInfo>("get_timer_resolution"),

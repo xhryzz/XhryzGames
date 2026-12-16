@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MotionConfig, AnimatePresence, motion } from "framer-motion";
 import { Check, AlertTriangle, XCircle, X } from "lucide-react";
 import { api, formatInvokeError } from "./lib/tauri";
+import { authService, hasActiveAccess } from "./lib/supabase";
 import type {
   ActiveGameSession,
   BoosterConfig,
@@ -19,6 +20,7 @@ import type {
   TimerResolutionInfo,
   TurboBoostResult,
   TweakInfo,
+  UserProfile,
 } from "./types";
 import { TitleBar } from "./components/TitleBar";
 import { Sidebar } from "./components/Sidebar";
@@ -35,9 +37,13 @@ import { TweaksView } from "./views/TweaksView";
 import { CleanerView } from "./views/CleanerView";
 import { GamesView } from "./views/GamesView";
 import { SafetyView } from "./views/SafetyView";
+import { AuthView } from "./views/AuthView";
+import { LicenseView } from "./views/LicenseView";
+import { AdminView } from "./views/AdminView";
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>("telemetry");
+  const [profile, setProfile] = useState<UserProfile | null>(null);
 
   // Sleek Radial Boot Calibration Loader
   const [bootVisible, setBootVisible] = useState(true);
@@ -192,12 +198,20 @@ export default function App() {
     const stepDone = (nextLabel: string) => {
       if (cancelled) return;
       completed += 1;
-      setBootProgress(Math.min(100, Math.round((completed / 4) * 100)));
+      setBootProgress(Math.min(100, Math.round((completed / 5) * 100)));
       setBootStatus(nextLabel);
     };
 
     const boot = async () => {
       const minDisplay = new Promise((r) => setTimeout(r, 1150));
+
+      const pAuth = authService
+        .restoreSession()
+        .then((prof) => {
+          if (!cancelled) setProfile(prof);
+        })
+        .catch(() => {})
+        .finally(() => stepDone("Verificando licencia..."));
 
       const pTelemetry = api
         .getTelemetry()
@@ -236,7 +250,7 @@ export default function App() {
           .catch(() => {}),
       ]).finally(() => stepDone("Motor listo"));
 
-      await Promise.all([pTelemetry, pSafety, pTweaks, pLatency, minDisplay]);
+      await Promise.all([pAuth, pTelemetry, pSafety, pTweaks, pLatency, minDisplay]);
       if (!cancelled) {
         setBootProgress(100);
         setBootStatus("Motor listo");
@@ -643,7 +657,15 @@ export default function App() {
     }
   };
 
+  const handleSignOut = async () => {
+    await authService.signOut();
+    setProfile(null);
+    setActiveTab("telemetry");
+    pushNotice("ok", "Sesión cerrada");
+  };
+
   const activeTweaksCount = tweaks.filter((t) => t.enabled).length;
+  const userHasAccess = hasActiveAccess(profile);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -682,173 +704,215 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        <div className="flex-1 flex min-h-0 overflow-hidden">
-          <Sidebar
-            activeTab={activeTab}
-            onSelect={setActiveTab}
-            onOpenGuide={() => setGuideOpen(true)}
-            turboActive={turboActive}
-            safety={safety}
-            activeTweaksCount={activeTweaksCount}
-            totalTweaksCount={tweaks.length}
+        {!profile ? (
+          <AuthView
+            onAuthenticated={(prof) => {
+              setProfile(prof);
+              setActiveTab("telemetry");
+              pushNotice(
+                "ok",
+                prof.role === "admin"
+                  ? "Sesión de Administrador iniciada"
+                  : "Sesión iniciada",
+                prof.email
+              );
+            }}
           />
+        ) : !userHasAccess ? (
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <LicenseView
+              profile={profile}
+              lockedMode={true}
+              onProfileUpdated={(updated) => setProfile(updated)}
+              onSignOut={handleSignOut}
+              onNotify={pushNotice}
+            />
+          </div>
+        ) : (
+          <div className="flex-1 flex min-h-0 overflow-hidden">
+            <Sidebar
+              activeTab={activeTab}
+              onSelect={setActiveTab}
+              onOpenGuide={() => setGuideOpen(true)}
+              onSignOut={handleSignOut}
+              profile={profile}
+              turboActive={turboActive}
+              safety={safety}
+              activeTweaksCount={activeTweaksCount}
+              totalTweaksCount={tweaks.length}
+            />
 
-          <main className="relative flex-1 min-w-0 bg-chassis overflow-hidden">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={activeTab}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.12, ease: "easeOut" }}
-                className="h-full w-full"
-              >
-                {activeTab === "telemetry" && (
-                  <TelemetryView
-                    telemetry={telemetry}
-                    history={history}
-                    timerInfo={timerInfo}
-                    timerBusy={timerBusy}
-                    pingSample={pingSample}
-                    pingBusy={pingBusy}
-                    runningApps={runningApps}
-                    turboActive={turboActive}
-                    turboBusy={turboBusy}
-                    turboResult={turboResult}
-                    boosterConfig={boosterConfig}
-                    ramBusy={ramBusy}
-                    lastRamTrim={lastRamTrim}
-                    sweepKey={sweepKey}
-                    onToggleTurbo={handleToggleTurbo}
-                    onTrimRam={handleTrimRam}
-                    onToggleLowLatencyTimer={handleToggleLowLatencyTimer}
-                    onMeasurePing={handleMeasurePing}
-                    onRefreshRunningApps={refreshRunningApps}
-                    onUpdateConfig={handleUpdateBoosterConfig}
-                    onOpenGuide={() => setGuideOpen(true)}
-                  />
-                )}
-
-                {activeTab === "tweaks" && (
-                  <TweaksView
-                    tweaks={tweaks}
-                    loading={tweaksLoading}
-                    busyId={tweakBusyId}
-                    presetBusy={presetBusy}
-                    dnsBusy={dnsBusy}
-                    isAdmin={telemetry?.is_admin ?? safety?.is_admin ?? false}
-                    onToggleTweak={handleToggleTweak}
-                    onApplyPotatoPreset={handleApplyPotatoPreset}
-                    onRefresh={refreshTweaks}
-                    onFlushDns={handleFlushDns}
-                  />
-                )}
-
-                {activeTab === "cleaner" && (
-                  <CleanerView
-                    targets={cleanTargets}
-                    scanning={cleanScanning}
-                    cleaning={cleaning}
-                    lastResult={cleanResult}
-                    onScan={handleScanJunk}
-                    onClean={handleCleanJunk}
-                  />
-                )}
-
-                {activeTab === "games" && (
-                  <GamesView
-                    games={games}
-                    scanning={gamesScanning}
-                    launchingId={launchModal ? launchModal.game.id : null}
-                    addingGame={addingGame}
-                    onScan={handleScanGames}
-                    onAddCustomGame={handleAddCustomGame}
-                    onRemoveCustomGame={handleRemoveCustomGame}
-                    onLaunchGame={handleLaunchGame}
-                  />
-                )}
-
-                {activeTab === "safety" && (
-                  <SafetyView
-                    safety={safety}
-                    creatingPoint={creatingPoint}
-                    restoring={restoringFactory}
-                    onCreateRestorePoint={handleCreateRestorePoint}
-                    onRestoreFactory={handleRestoreFactory}
-                  />
-                )}
-              </motion.div>
-            </AnimatePresence>
-
-            {/* Usage Clarity Modal */}
-            <AnimatePresence>
-              {guideOpen && (
-                <UsageGuideModal onClose={() => setGuideOpen(false)} />
-              )}
-            </AnimatePresence>
-
-            {/* Choreographed Turbo Game Launch Loader Overlay */}
-            <AnimatePresence>
-              {launchModal && (
-                <GameLaunchOverlay
-                  state={launchModal}
-                  onClose={() => setLaunchModal(null)}
-                />
-              )}
-            </AnimatePresence>
-
-            {/* Action Telemetry Toast */}
-            <AnimatePresence>
-              {notice && (
+            <main className="relative flex-1 min-w-0 bg-chassis overflow-hidden">
+              <AnimatePresence mode="wait" initial={false}>
                 <motion.div
-                  key={notice.id}
-                  initial={{ opacity: 0, x: 16 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 16 }}
-                  transition={{ duration: 0.18, ease: "easeOut" }}
-                  role="status"
-                  className={`fixed bottom-4 right-4 z-50 max-w-md border bg-bay px-4 py-3 flex items-start gap-3 ${
-                    notice.tone === "error"
-                      ? "border-ignition"
-                      : notice.tone === "warn"
-                      ? "border-ignition/70"
-                      : "border-nominal"
-                  }`}
+                  key={activeTab}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.12, ease: "easeOut" }}
+                  className="h-full w-full"
                 >
-                  {notice.tone === "ok" && (
-                    <Check className="w-4 h-4 text-nominal shrink-0 mt-0.5" />
-                  )}
-                  {notice.tone === "warn" && (
-                    <AlertTriangle className="w-4 h-4 text-ignition shrink-0 mt-0.5" />
-                  )}
-                  {notice.tone === "error" && (
-                    <XCircle className="w-4 h-4 text-ignition shrink-0 mt-0.5" />
+                  {activeTab === "telemetry" && (
+                    <TelemetryView
+                      telemetry={telemetry}
+                      history={history}
+                      timerInfo={timerInfo}
+                      timerBusy={timerBusy}
+                      pingSample={pingSample}
+                      pingBusy={pingBusy}
+                      runningApps={runningApps}
+                      turboActive={turboActive}
+                      turboBusy={turboBusy}
+                      turboResult={turboResult}
+                      boosterConfig={boosterConfig}
+                      ramBusy={ramBusy}
+                      lastRamTrim={lastRamTrim}
+                      sweepKey={sweepKey}
+                      onToggleTurbo={handleToggleTurbo}
+                      onTrimRam={handleTrimRam}
+                      onToggleLowLatencyTimer={handleToggleLowLatencyTimer}
+                      onMeasurePing={handleMeasurePing}
+                      onRefreshRunningApps={refreshRunningApps}
+                      onUpdateConfig={handleUpdateBoosterConfig}
+                      onOpenGuide={() => setGuideOpen(true)}
+                    />
                   )}
 
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[13px] font-medium text-ink">
-                      {notice.title}
-                    </div>
-                    {notice.detail && (
-                      <div className="text-[12px] text-ink/70 mt-0.5 leading-snug">
-                        {notice.detail}
-                      </div>
-                    )}
-                  </div>
+                  {activeTab === "tweaks" && (
+                    <TweaksView
+                      tweaks={tweaks}
+                      loading={tweaksLoading}
+                      busyId={tweakBusyId}
+                      presetBusy={presetBusy}
+                      dnsBusy={dnsBusy}
+                      isAdmin={telemetry?.is_admin ?? safety?.is_admin ?? false}
+                      onToggleTweak={handleToggleTweak}
+                      onApplyPotatoPreset={handleApplyPotatoPreset}
+                      onRefresh={refreshTweaks}
+                      onFlushDns={handleFlushDns}
+                    />
+                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => setNotice(null)}
-                    aria-label="Cerrar aviso"
-                    className="text-ink/45 hover:text-ink"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                  {activeTab === "cleaner" && (
+                    <CleanerView
+                      targets={cleanTargets}
+                      scanning={cleanScanning}
+                      cleaning={cleaning}
+                      lastResult={cleanResult}
+                      onScan={handleScanJunk}
+                      onClean={handleCleanJunk}
+                    />
+                  )}
+
+                  {activeTab === "games" && (
+                    <GamesView
+                      games={games}
+                      scanning={gamesScanning}
+                      launchingId={launchModal ? launchModal.game.id : null}
+                      addingGame={addingGame}
+                      onScan={handleScanGames}
+                      onAddCustomGame={handleAddCustomGame}
+                      onRemoveCustomGame={handleRemoveCustomGame}
+                      onLaunchGame={handleLaunchGame}
+                    />
+                  )}
+
+                  {activeTab === "safety" && (
+                    <SafetyView
+                      safety={safety}
+                      creatingPoint={creatingPoint}
+                      restoring={restoringFactory}
+                      onCreateRestorePoint={handleCreateRestorePoint}
+                      onRestoreFactory={handleRestoreFactory}
+                    />
+                  )}
+
+                  {activeTab === "license" && (
+                    <LicenseView
+                      profile={profile}
+                      lockedMode={false}
+                      onProfileUpdated={(updated) => setProfile(updated)}
+                      onSignOut={handleSignOut}
+                      onNotify={pushNotice}
+                    />
+                  )}
+
+                  {activeTab === "admin" && profile.role === "admin" && (
+                    <AdminView onNotify={pushNotice} />
+                  )}
                 </motion.div>
+              </AnimatePresence>
+
+              {/* Usage Clarity Modal */}
+              <AnimatePresence>
+                {guideOpen && (
+                  <UsageGuideModal onClose={() => setGuideOpen(false)} />
+                )}
+              </AnimatePresence>
+
+              {/* Choreographed Turbo Game Launch Loader Overlay */}
+              <AnimatePresence>
+                {launchModal && (
+                  <GameLaunchOverlay
+                    state={launchModal}
+                    onClose={() => setLaunchModal(null)}
+                  />
+                )}
+              </AnimatePresence>
+            </main>
+          </div>
+        )}
+
+        {/* Action Telemetry Toast (available on Auth, Paywall and Workspace) */}
+        <AnimatePresence>
+          {notice && (
+            <motion.div
+              key={notice.id}
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 16 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              role="status"
+              className={`fixed bottom-4 right-4 z-50 max-w-md border bg-bay px-4 py-3 flex items-start gap-3 ${
+                notice.tone === "error"
+                  ? "border-ignition"
+                  : notice.tone === "warn"
+                  ? "border-ignition/70"
+                  : "border-nominal"
+              }`}
+            >
+              {notice.tone === "ok" && (
+                <Check className="w-4 h-4 text-nominal shrink-0 mt-0.5" />
               )}
-            </AnimatePresence>
-          </main>
-        </div>
+              {notice.tone === "warn" && (
+                <AlertTriangle className="w-4 h-4 text-ignition shrink-0 mt-0.5" />
+              )}
+              {notice.tone === "error" && (
+                <XCircle className="w-4 h-4 text-ignition shrink-0 mt-0.5" />
+              )}
+
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-medium text-ink">
+                  {notice.title}
+                </div>
+                {notice.detail && (
+                  <div className="text-[12px] text-ink/70 mt-0.5 leading-snug">
+                    {notice.detail}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                aria-label="Cerrar aviso"
+                className="text-ink/45 hover:text-ink"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </MotionConfig>
   );

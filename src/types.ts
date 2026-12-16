@@ -1,4 +1,65 @@
-export type NavTab = "telemetry" | "tweaks" | "cleaner" | "games" | "safety";
+export type NavTab =
+  | "telemetry"
+  | "tweaks"
+  | "cleaner"
+  | "games"
+  | "safety"
+  | "license"
+  | "admin";
+
+export interface StoredSession {
+  access_token: string;
+  refresh_token: string;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  role: "user" | "admin";
+  plan: "trial" | "lifetime" | "revoked";
+  trial_ends_at: string;
+  hwid: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LicenseKeyRecord {
+  id: string;
+  code: string;
+  grant_type: "lifetime" | "trial_days";
+  grant_days: number;
+  max_uses: number;
+  uses_count: number;
+  active: boolean;
+  note: string | null;
+  last_redeemed_by: string | null;
+  created_at: string;
+}
+
+export interface CouponRecord {
+  id: string;
+  code: string;
+  discount_type: "percent" | "fixed_eur";
+  discount_value: number;
+  max_uses: number | null;
+  uses_count: number;
+  expires_at: string | null;
+  active: boolean;
+  created_at: string;
+}
+
+export interface CouponPreview {
+  code: string;
+  discount_type: "percent" | "fixed_eur";
+  discount_value: number;
+  final_price_eur: number;
+}
+
+export interface AdminDashboardData {
+  users: UserProfile[];
+  keys: LicenseKeyRecord[];
+  coupons: CouponRecord[];
+}
 
 export interface TelemetrySnapshot {
   cpu_usage_percent: number;

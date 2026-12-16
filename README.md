@@ -42,9 +42,10 @@ La mayoría de "game boosters" consumen cientos de megabytes de RAM porque está
 
 1. Ve a la sección de [**Releases**](https://github.com/xhryzz/XhryzGames/releases/latest).
 2. Descarga la opción que prefieras:
-   - **`XhryzGames_2.4.1_x64-setup.exe`** *(Recomendado — Instalador Windows de 2,4 MB)*.
+   - **`XhryzGames_3.0.0_x64-setup.exe`** *(Recomendado — Instalador Windows ligero)*.
    - **`xhryzgames.exe`** *(Versión portable sin instalación)*.
 3. Al abrirlo, acepta el aviso de **Administrador (UAC)** necesario para leer/escribir el Registro `HKLM`, gestionar planes de energía y recortar memoria RAM.
+4. Crea tu cuenta gratuita para activar **7 días de prueba completa sin tarjeta**, canjea una **key de regalo** o desbloquea la **licencia de por vida (pago único de 9,99 €)** con soporte para cupones.
 
 > **Nota sobre seguridad:** Antes de aplicar ajustes profundos, abre la pestaña **Seguridad** y pulsa **Crear punto** para generar un Punto de Restauración nativo de Windows. Además, cada clave modificada se guarda automáticamente en `%LOCALAPPDATA%\XhryzGames\backup.json`.
 
@@ -122,13 +123,16 @@ Analiza y limpia de forma segura `%TEMP%`, `C:\Windows\Temp` y cachés de shader
 git clone https://github.com/xhryzz/XhryzGames.git
 cd XhryzGames
 
-# 2. Instalar dependencias del frontend
+# 2. Configurar variables públicas de Supabase (ver docs/SETUP_LICENCIAS_SUPABASE_STRIPE.md)
+cp .env.example .env
+
+# 3. Instalar dependencias del frontend
 npm install
 
-# 3. Ejecutar en modo desarrollo
+# 4. Ejecutar en modo desarrollo
 npm run tauri dev
 
-# 4. Compilar el .exe final y el instalador NSIS
+# 5. Compilar el .exe final y el instalador NSIS
 npm run tauri build
 ```
 

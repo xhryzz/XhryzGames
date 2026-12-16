@@ -214,6 +214,13 @@ fn check_tweak_status(id: &str) -> bool {
                 "HwSchMode",
             ) == Some(2)
         }
+        "disable_mpo" => {
+            read_dword(
+                "HKLM",
+                "SOFTWARE\\Microsoft\\Windows\\Dwm",
+                "OverlayTestMode",
+            ) == Some(5)
+        }
         "mmcss_gaming_priority" => {
             let sub = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games";
             read_dword("HKLM", sub, "GPU Priority") == Some(8)
@@ -337,6 +344,17 @@ pub fn get_all_tweaks() -> Vec<TweakInfo> {
             requires_admin: true,
             requires_reboot: true,
         },
+        TweakInfo {
+            id: "disable_mpo".to_string(),
+            category: "gpu".to_string(),
+            title: "Desactivar MPO (Multi-Plane Overlay)".to_string(),
+            description: "Evita micro-tirones, parpadeos y stutter en tarjetas gráficas antiguas o integradas al jugar o usar ventanas en segundo plano.".to_string(),
+            impact_tag: "Sin stutter".to_string(),
+            registry_hint: "HKLM\\SOFTWARE\\Microsoft\\Windows\\Dwm\\OverlayTestMode".to_string(),
+            enabled: check_tweak_status("disable_mpo"),
+            requires_admin: true,
+            requires_reboot: true,
+        },
         // CPU & Power
         TweakInfo {
             id: "cpu_unpark_cores".to_string(),
@@ -437,6 +455,7 @@ pub fn apply_tweak(id: String, enable: bool) -> Result<TweakApplyResult, String>
     let needs_admin = matches!(
         id.as_str(),
         "hags_gpu_scheduling"
+            | "disable_mpo"
             | "mmcss_gaming_priority"
             | "win32_priority_separation"
             | "network_nagle"
@@ -549,6 +568,42 @@ pub fn apply_tweak(id: String, enable: bool) -> Result<TweakApplyResult, String>
                     "HAGS activado. Reinicia Windows para que el driver gráfico lo active."
                 } else {
                     "HAGS desactivado. Reinicia Windows para aplicar el cambio."
+                }
+                .to_string(),
+                requires_reboot: true,
+            })
+        }
+        "disable_mpo" => {
+            if enable {
+                write_dword_safe(
+                    "HKLM",
+                    "SOFTWARE\\Microsoft\\Windows\\Dwm",
+                    "OverlayTestMode",
+                    5,
+                    &id,
+                )?;
+            } else {
+                backup_registry_value_once(
+                    "HKLM",
+                    "SOFTWARE\\Microsoft\\Windows\\Dwm",
+                    "OverlayTestMode",
+                    &id,
+                )?;
+                let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+                if let Ok(key) = hklm.open_subkey_with_flags(
+                    "SOFTWARE\\Microsoft\\Windows\\Dwm",
+                    KEY_SET_VALUE,
+                ) {
+                    let _ = key.delete_value("OverlayTestMode");
+                }
+            }
+            Ok(TweakApplyResult {
+                id,
+                enabled: enable,
+                message: if enable {
+                    "MPO (Multi-Plane Overlay) desactivado. Reinicia Windows para aplicarlo."
+                } else {
+                    "MPO restaurado a valores predeterminados de Windows."
                 }
                 .to_string(),
                 requires_reboot: true,
@@ -767,6 +822,7 @@ pub async fn apply_potato_preset() -> Result<PotatoPresetResult, String> {
             "windows_game_mode",
             "mmcss_gaming_priority",
             "hags_gpu_scheduling",
+            "disable_mpo",
             "cpu_unpark_cores",
             "win32_priority_separation",
             "pcie_usb_power_max",

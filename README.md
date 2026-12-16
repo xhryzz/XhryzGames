@@ -42,7 +42,7 @@ La mayoría de "game boosters" consumen cientos de megabytes de RAM porque está
 
 1. Ve a la sección de [**Releases**](https://github.com/xhryzz/XhryzGames/releases/latest).
 2. Descarga la opción que prefieras:
-   - **`XhryzGames_3.0.0_x64-setup.exe`** *(Recomendado — Instalador Windows ligero)*.
+   - **`XhryzGames_3.1.0_x64-setup.exe`** *(Recomendado — Instalador Windows ligero con actualizador integrado)*.
    - **`xhryzgames.exe`** *(Versión portable sin instalación)*.
 3. Al abrirlo, acepta el aviso de **Administrador (UAC)** necesario para leer/escribir el Registro `HKLM`, gestionar planes de energía y recortar memoria RAM.
 4. Crea tu cuenta gratuita para activar **7 días de prueba completa sin tarjeta**, canjea una **key de regalo** o desbloquea la **licencia de por vida (pago único de 9,99 €)** con soporte para cupones.
@@ -53,16 +53,20 @@ La mayoría de "game boosters" consumen cientos de megabytes de RAM porque está
 
 ## 🚀 Cómo funciona y qué optimiza
 
-### 1. Consola Turbo Boost y Baja Latencia (`0.50 ms`)
+### 1. Consola Turbo Boost, Auto-Turbo y Telemetría de GPU/VRAM (`0.50 ms`)
+- **Auto-Turbo automático al abrir juegos:** Aunque abras tus juegos desde Steam, Epic, Riot o el escritorio, XhryzGames (minimizado en bandeja) los detecta automáticamente, aplica todo el perfil de rendimiento y restaura tu PC al cerrar la partida.
+- **Pausa temporal de servicios pesados:** Detiene *Windows Update*, *Windows Search* y *SysMain* únicamente mientras juegas y los reactiva al salir.
+- **Afinidad de núcleos de CPU por juego:** Evita la saturación del Núcleo 0 en CPUs de 6+ hilos para eliminar *micro-stuttering*.
+- **Telemetría real de CPU, RAM, GPU, VRAM y temperaturas (°C)** + **Resumen post-partida** con RAM recuperada, temporizador y servicios pausados.
+- **Inicio silencioso con Windows en bandeja** y **actualizador automático integrado** (1 clic desde GitHub Releases).
 - **Plan de energía de Máximo Rendimiento:** Activa *Máximo Rendimiento* (o *Alto Rendimiento* en equipos con Modern Standby) guardando tu plan original para restaurarlo al desactivar.
 - **Temporizador de Windows a `0.50 ms`:** Llama directamente a `NtSetTimerResolution` en `ntdll.dll` para bajar el reloj del sistema de `15.63 ms` a `0.50 ms`, reduciendo *micro-stuttering* y latencia de entrada.
 - **Modo Eco inteligente (sin cerrar Chrome):** En lugar de cerrar tus pestañas de Chrome, Edge, Firefox, Discord o Spotify, les baja la prioridad de CPU a `IDLE_PRIORITY_CLASS` y recorta su RAM en espera mientras juegas, devolviéndoles la prioridad normal al salir.
 - **Recorte real de RAM vía WinAPI (`EmptyWorkingSet`):** Libera memoria en espera de procesos no críticos con protección inmutable de procesos esenciales de Windows.
-- **Monitor en vivo:** Osciloscopio SVG a 1 Hz de CPU y RAM (60 s), medidor real de **Ping y Jitter** contra `1.1.1.1` / `8.8.8.8` y control de apps abiertas en tiempo real.
 
-### 2. 12 Ajustes reales de sistema para PC Patata (+ Perfil en 1 Clic)
+### 2. 13 Ajustes reales de sistema para PC Patata (+ Perfil en 1 Clic)
 Todos leen el valor real de Windows y respaldan el original antes de escribirse:
-- **Gráficos y GPU:** Desactivar Xbox Game Bar y DVR, activar Modo Juego, Prioridad MMCSS para juegos (`GPU Priority 8` / `Scheduling Category High`) y Programación de GPU por hardware (**HAGS**).
+- **Gráficos y GPU:** Desactivar Xbox Game Bar y DVR, activar Modo Juego, Prioridad MMCSS para juegos (`GPU Priority 8` / `Scheduling Category High`), Programación de GPU por hardware (**HAGS**) y **Desactivar MPO (Multi-Plane Overlay)**.
 - **CPU y Potencia:** Desaparcar el 100 % de los núcleos de CPU (`powercfg CPMINCORES=100`), `Win32PrioritySeparation (0x26)` para frametimes estables y desactivar ahorro de energía en **PCIe (ASPM) y USB**.
 - **Pantalla completa:** Desactivar optimizaciones de pantalla completa (evita la capa DWM).
 - **Red y Latencia:** Desactivar **Algoritmo de Nagle** (`TCPNoDelay` + `TcpAckFrequency`) en tus adaptadores activos, eliminar `NetworkThrottlingIndex` (`0xFFFFFFFF`) y vaciar caché DNS (`ipconfig /flushdns`).

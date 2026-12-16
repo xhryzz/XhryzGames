@@ -1,6 +1,7 @@
+use crate::hardware::HardwareMonitor;
 use crate::safety::{get_active_power_plan, is_elevated};
 use serde::{Deserialize, Serialize};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use sysinfo::{CpuRefreshKind, MemoryRefreshKind, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
 use tauri::State;
@@ -8,6 +9,7 @@ use tauri::State;
 pub struct TelemetryState {
     pub system: Mutex<System>,
     pub cached_power: Mutex<(Instant, String, String)>,
+    pub hardware: Arc<HardwareMonitor>,
 }
 
 impl TelemetryState {
@@ -24,6 +26,7 @@ impl TelemetryState {
         Self {
             system: Mutex::new(sys),
             cached_power: Mutex::new((Instant::now(), guid, name)),
+            hardware: Arc::new(HardwareMonitor::new()),
         }
     }
 
@@ -50,6 +53,12 @@ pub struct TelemetrySnapshot {
     pub active_power_plan_name: String,
     pub active_power_plan_guid: String,
     pub is_admin: bool,
+    pub gpu_name: String,
+    pub gpu_usage_percent: Option<f32>,
+    pub vram_used_gb: Option<f64>,
+    pub vram_total_gb: Option<f64>,
+    pub gpu_temp_c: Option<f32>,
+    pub cpu_temp_c: Option<f32>,
 }
 
 #[tauri::command]
@@ -107,6 +116,8 @@ pub fn get_telemetry(state: State<'_, TelemetryState>) -> Result<TelemetrySnapsh
         (guard.1.clone(), guard.2.clone())
     };
 
+    let hw = state.hardware.snapshot();
+
     Ok(TelemetrySnapshot {
         cpu_usage_percent: cpu_usage.clamp(0.0, 100.0),
         cpu_name,
@@ -121,5 +132,11 @@ pub fn get_telemetry(state: State<'_, TelemetryState>) -> Result<TelemetrySnapsh
         active_power_plan_name,
         active_power_plan_guid,
         is_admin: is_elevated(),
+        gpu_name: hw.gpu_name,
+        gpu_usage_percent: hw.gpu_usage_percent,
+        vram_used_gb: hw.vram_used_gb,
+        vram_total_gb: hw.vram_total_gb,
+        gpu_temp_c: hw.gpu_temp_c,
+        cpu_temp_c: hw.cpu_temp_c,
     })
 }

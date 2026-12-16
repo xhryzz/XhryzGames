@@ -73,7 +73,7 @@ export function TweaksView({
             Ajustes del sistema
           </h1>
           <p className="text-[13px] text-ink/60 mt-0.5">
-            12 ajustes permanentes en Windows (siguen activos aunque cierres XhryzGames). Si alguno requiere reiniciar, te avisaremos arriba al instante.
+            Si no sabes qué tocar, pulsa el botón naranja y listo: aplica los 13 ajustes permanentes y seguros (incluyendo desactivar MPO) con respaldo automático.
           </p>
         </div>
 

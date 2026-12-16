@@ -17,9 +17,14 @@ import {
   X,
   RefreshCw,
   Shield,
+  Monitor,
+  Thermometer,
+  History,
+  Trash2,
 } from "lucide-react";
 import type {
   BoosterConfig,
+  GameSessionRecord,
   MemoryTrimResult,
   NetworkPingSample,
   RunningAppInfo,
@@ -43,16 +48,38 @@ interface TelemetryViewProps {
   turboBusy: boolean;
   turboResult: TurboBoostResult | null;
   boosterConfig: BoosterConfig | null;
+  autostartEnabled: boolean;
+  autostartBusy: boolean;
+  gameSessions: GameSessionRecord[];
   ramBusy: boolean;
   lastRamTrim: MemoryTrimResult | null;
   sweepKey: number;
   onToggleTurbo: () => void;
   onTrimRam: () => void;
   onToggleLowLatencyTimer: (enable: boolean) => void;
+  onToggleAutostart: (enable: boolean) => void;
+  onClearGameSessions: () => void;
   onMeasurePing: () => void;
   onRefreshRunningApps: () => void;
   onUpdateConfig: (cfg: BoosterConfig) => void;
   onOpenGuide: () => void;
+}
+
+function formatSessionDuration(seconds: number): string {
+  const mins = Math.max(1, Math.round(seconds / 60));
+  if (mins >= 60) {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return `${h}h ${m}m`;
+  }
+  return `${mins} min`;
+}
+
+function formatRamAmount(mb: number): string {
+  if (mb >= 1024) {
+    return `${(mb / 1024).toFixed(2)} GB`;
+  }
+  return `${mb.toFixed(0)} MB`;
 }
 
 function formatUptime(totalSec: number): string {
@@ -103,12 +130,17 @@ export function TelemetryView({
   turboBusy,
   turboResult,
   boosterConfig,
+  autostartEnabled,
+  autostartBusy,
+  gameSessions,
   ramBusy,
   lastRamTrim,
   sweepKey,
   onToggleTurbo,
   onTrimRam,
   onToggleLowLatencyTimer,
+  onToggleAutostart,
+  onClearGameSessions,
   onMeasurePing,
   onRefreshRunningApps,
   onUpdateConfig,
@@ -279,112 +311,229 @@ export function TelemetryView({
             </motion.button>
           </div>
 
-          {/* 5-Step Real Execution Matrix */}
-          <div className="mt-4 border border-hairline divide-y divide-hairline bg-bay/60">
-            {stepsToDisplay.map((step, index) => {
-              const isOk = step.status === "ok";
-              const isWarn = step.status === "warn";
-              const isSkipped = step.status === "skipped";
-
-              return (
-                <motion.div
-                  key={step.id}
-                  initial={false}
-                  animate={
-                    turboActive && !prefersReduced
-                      ? {
-                          backgroundColor: isOk
-                            ? ["rgba(255,90,31,0.14)", "rgba(25,28,34,0.0)"]
-                            : "rgba(25,28,34,0.0)",
-                        }
-                      : undefined
+          {/* 3 Essential Effortless Automation Controls */}
+          {boosterConfig && (
+            <div className="mt-4 border border-hairline divide-y divide-hairline bg-bay/65">
+              <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-[13px] font-medium text-ink">
+                    Auto-Turbo al abrir juegos
+                  </div>
+                  <div className="text-[11px] text-ink/55">
+                    Detecta tus juegos automáticamente, activa 0.50 ms + afinidad CPU y restaura todo al cerrar.
+                  </div>
+                </div>
+                <RockerSwitch
+                  checked={boosterConfig.auto_turbo_games}
+                  label="Activar Auto-Turbo automático al abrir juegos"
+                  onChange={(v) =>
+                    onUpdateConfig({ ...boosterConfig, auto_turbo_games: v })
                   }
-                  transition={{
-                    duration: 0.45,
-                    delay: prefersReduced ? 0 : index * 0.05,
-                  }}
-                  className="px-3.5 py-2 flex items-center justify-between gap-4"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={`w-5 h-5 shrink-0 flex items-center justify-center border font-mono text-[10px] ${
-                        isOk
-                          ? "border-nominal/60 bg-nominal/15 text-nominal"
-                          : isWarn
-                          ? "border-ignition/60 bg-ignition/15 text-ignition"
-                          : "border-hairline text-ink/40"
-                      }`}
-                    >
-                      {isOk ? (
-                        <Check className="w-3 h-3" strokeWidth={2.5} />
-                      ) : isWarn ? (
-                        <AlertTriangle className="w-3 h-3" strokeWidth={2} />
-                      ) : isSkipped ? (
-                        <Minus className="w-3 h-3" strokeWidth={2} />
-                      ) : (
-                        index + 1
-                      )}
-                    </span>
+                />
+              </div>
 
-                    <div className="min-w-0">
-                      <div className="text-[13px] font-medium text-ink">
-                        {step.label}
-                      </div>
-                      <div className="text-[11px] text-ink/55 truncate">
-                        {step.detail}
+              <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-[13px] font-medium text-ink">
+                    Pausar servicios pesados al jugar
+                  </div>
+                  <div className="text-[11px] text-ink/55">
+                    Pausa Windows Update, Búsqueda y SysMain solo durante la partida y los reactiva al salir.
+                  </div>
+                </div>
+                <RockerSwitch
+                  checked={boosterConfig.pause_heavy_services}
+                  label="Pausar servicios pesados de Windows mientras juegas"
+                  onChange={(v) =>
+                    onUpdateConfig({ ...boosterConfig, pause_heavy_services: v })
+                  }
+                />
+              </div>
+
+              <div className="px-3.5 py-2.5 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-[13px] font-medium text-ink">
+                    Iniciar minimizado con Windows
+                  </div>
+                  <div className="text-[11px] text-ink/55">
+                    Arranca silencioso en la bandeja al encender el PC para optimizar sin abrir ventanas.
+                  </div>
+                </div>
+                <RockerSwitch
+                  checked={autostartEnabled}
+                  busy={autostartBusy}
+                  label="Iniciar XhryzGames minimizado en bandeja al encender Windows"
+                  onChange={onToggleAutostart}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Live 5-Step Report (shown automatically when Turbo is Active) */}
+          {turboActive && (
+            <div className="mt-3 border border-hairline divide-y divide-hairline bg-bay/50">
+              {stepsToDisplay.map((step, index) => {
+                const isOk = step.status === "ok";
+                const isWarn = step.status === "warn";
+                const isSkipped = step.status === "skipped";
+
+                return (
+                  <motion.div
+                    key={step.id}
+                    initial={false}
+                    animate={
+                      !prefersReduced
+                        ? {
+                            backgroundColor: isOk
+                              ? ["rgba(255,90,31,0.14)", "rgba(25,28,34,0.0)"]
+                              : "rgba(25,28,34,0.0)",
+                          }
+                        : undefined
+                    }
+                    transition={{
+                      duration: 0.45,
+                      delay: prefersReduced ? 0 : index * 0.05,
+                    }}
+                    className="px-3.5 py-2 flex items-center justify-between gap-4"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-5 h-5 shrink-0 flex items-center justify-center border font-mono text-[10px] ${
+                          isOk
+                            ? "border-nominal/60 bg-nominal/15 text-nominal"
+                            : isWarn
+                            ? "border-ignition/60 bg-ignition/15 text-ignition"
+                            : "border-hairline text-ink/40"
+                        }`}
+                      >
+                        {isOk ? (
+                          <Check className="w-3 h-3" strokeWidth={2.5} />
+                        ) : isWarn ? (
+                          <AlertTriangle className="w-3 h-3" strokeWidth={2} />
+                        ) : isSkipped ? (
+                          <Minus className="w-3 h-3" strokeWidth={2} />
+                        ) : (
+                          index + 1
+                        )}
+                      </span>
+
+                      <div className="min-w-0">
+                        <div className="text-[12px] font-medium text-ink">
+                          {step.label}
+                        </div>
+                        <div className="text-[11px] text-ink/55 truncate">
+                          {step.detail}
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <span
-                    className={`shrink-0 font-mono text-[11px] ${
-                      isOk
-                        ? "text-nominal"
+                    <span
+                      className={`shrink-0 font-mono text-[11px] ${
+                        isOk
+                          ? "text-nominal"
+                          : isWarn
+                          ? "text-ignition"
+                          : "text-ink/40"
+                      }`}
+                    >
+                      {isOk
+                        ? "Aplicado"
                         : isWarn
-                        ? "text-ignition"
-                        : "text-ink/40"
-                    }`}
+                        ? "Aviso"
+                        : isSkipped
+                        ? "Omitido"
+                        : "Listo"}
+                    </span>
+                  </motion.div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Post-Game Proof of Value ("Últimas partidas optimizadas") */}
+          <div className="mt-3 border border-hairline bg-bay/40">
+            <div className="px-3.5 py-2 border-b border-hairline flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-[12px] font-medium text-ink">
+                <History className="w-3.5 h-3.5 text-nominal" />
+                <span>Últimas partidas optimizadas</span>
+              </div>
+              {gameSessions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onClearGameSessions}
+                  className="text-[11px] font-mono text-ink/45 hover:text-ignition flex items-center gap-1 transition-colors"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Limpiar</span>
+                </button>
+              )}
+            </div>
+
+            {gameSessions.length === 0 ? (
+              <div className="px-3.5 py-2.5 text-[11px] text-ink/55 flex items-center justify-between gap-2">
+                <span>
+                  Cuando juegues una partida con Auto-Turbo activo verás aquí la RAM recuperada, el reloj y los servicios pausados.
+                </span>
+                <button
+                  type="button"
+                  onClick={onOpenGuide}
+                  className="font-mono text-nominal hover:underline shrink-0"
+                >
+                  Cómo funciona
+                </button>
+              </div>
+            ) : (
+              <div className="divide-y divide-hairline">
+                {gameSessions.slice(0, 3).map((s) => (
+                  <div
+                    key={s.id}
+                    className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[12px]"
                   >
-                    {isOk
-                      ? "Aplicado"
-                      : isWarn
-                      ? "Aviso"
-                      : isSkipped
-                      ? "Omitido"
-                      : "Listo"}
-                  </span>
-                </motion.div>
-              );
-            })}
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-semibold text-ink truncate">
+                        {s.game_name}
+                      </span>
+                      <span className="font-mono text-[11px] text-ink/50 tabular-nums">
+                        {formatSessionDuration(s.duration_seconds)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] tabular-nums">
+                      <span className="text-nominal">
+                        RAM +{formatRamAmount(s.ram_recovered_mb)}
+                      </span>
+                      <span className="text-ink/75">
+                        {s.timer_ms.toFixed(2)} ms
+                      </span>
+                      {s.services_paused > 0 && (
+                        <span className="text-ink/60">
+                          {s.services_paused} serv.
+                        </span>
+                      )}
+                      {s.peak_gpu_temp_c !== null && (
+                        <span className="text-ink/60">
+                          GPU {s.peak_gpu_temp_c.toFixed(0)} °C
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Crystal-Clear Usage Note: Keep Minimized vs Permanent */}
-          <div className="mt-3 px-3.5 py-2.5 border border-nominal/35 bg-nominal/5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <span className="text-ink/80">
-              <strong className="text-nominal font-medium">¿Debo dejarla abierta?</strong>{" "}
-              Minimízala mientras juegas para mantener el <span className="font-mono text-ink">0.50 ms</span> y Modo Eco activos. Los 12 Ajustes del sistema son permanentes aunque cierres la app.
-            </span>
-            <button
-              type="button"
-              onClick={onOpenGuide}
-              className="font-mono text-nominal hover:underline shrink-0"
-            >
-              Ver detalle
-            </button>
-          </div>
-
-          {/* Inline Eco Mode, Open Apps Inspector & Whitelist Drawer */}
+          {/* Collapsible Advanced Controls (closed by default to keep UI ultra-clean) */}
           {boosterConfig && (
-            <div className="mt-3 border border-hairline bg-bay/40">
+            <div className="mt-3 border border-hairline bg-bay/35">
               <button
                 type="button"
                 onClick={() => setConfigOpen((v) => !v)}
-                className="w-full px-3.5 py-2 flex items-center justify-between text-[12px] text-ink/75 hover:text-ink transition-colors"
+                className="w-full px-3.5 py-2 flex items-center justify-between text-[12px] text-ink/70 hover:text-ink transition-colors"
               >
                 <span className="flex items-center gap-2">
                   <Shield className="w-3.5 h-3.5 text-nominal" />
                   <span>
-                    Control de apps abiertas y perfil Turbo (Chrome protegido en Modo Eco)
+                    Opciones avanzadas y apps protegidas (Chrome protegido en Modo Eco)
                   </span>
                 </span>
                 {configOpen ? (
@@ -595,25 +744,39 @@ export function TelemetryView({
 
       {/* RIGHT STRUCTURAL INSTRUMENT RACK (42%) */}
       <section className="lg:w-[42%] flex flex-col divide-y divide-hairline bg-bay/35 overflow-y-auto">
-        {/* Instrument 1: CPU */}
+        {/* Instrument 1: CPU + Temperature */}
         <div className="p-4 space-y-2.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-[13px] font-medium text-ink">
               <Cpu className="w-4 h-4 text-ignition" strokeWidth={1.75} />
               <span>Procesador</span>
             </div>
-            <span className="font-mono text-[11px] tabular-nums text-ink/55">
-              {telemetry
-                ? `${telemetry.cpu_cores_physical} núcleos / ${telemetry.cpu_cores_logical} hilos`
-                : "--"}
-            </span>
+            <div className="flex items-center gap-2.5 font-mono text-[11px] tabular-nums">
+              {telemetry?.cpu_temp_c !== null && telemetry?.cpu_temp_c !== undefined && (
+                <span
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 border ${
+                    telemetry.cpu_temp_c >= 85
+                      ? "border-ignition text-ignition bg-ignition/10"
+                      : "border-hairline text-ink/80 bg-chassis"
+                  }`}
+                >
+                  <Thermometer className="w-3 h-3" />
+                  {telemetry.cpu_temp_c.toFixed(0)} °C
+                </span>
+              )}
+              <span className="text-ink/55">
+                {telemetry
+                  ? `${telemetry.cpu_cores_physical}C / ${telemetry.cpu_cores_logical}T`
+                  : "--"}
+              </span>
+            </div>
           </div>
 
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-[12px] text-ink/60 truncate">
               {telemetry?.cpu_name ?? "Leyendo hardware..."}
             </span>
-            <span className="font-mono text-[26px] font-semibold leading-none tabular-nums text-ink shrink-0">
+            <span className="font-mono text-[24px] font-semibold leading-none tabular-nums text-ink shrink-0">
               {telemetry ? `${telemetry.cpu_usage_percent.toFixed(1)}%` : "--"}
             </span>
           </div>
@@ -621,6 +784,60 @@ export function TelemetryView({
           <SegmentedMeter
             percent={telemetry?.cpu_usage_percent ?? 0}
             colorClass="bg-ignition"
+          />
+        </div>
+
+        {/* Instrument 2: GPU + VRAM + Temperature */}
+        <div className="p-4 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-[13px] font-medium text-ink">
+              <Monitor className="w-4 h-4 text-nominal" strokeWidth={1.75} />
+              <span>Tarjeta gráfica</span>
+            </div>
+            <div className="flex items-center gap-2.5 font-mono text-[11px] tabular-nums">
+              {telemetry?.gpu_temp_c !== null && telemetry?.gpu_temp_c !== undefined && (
+                <span
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 border ${
+                    telemetry.gpu_temp_c >= 82
+                      ? "border-ignition text-ignition bg-ignition/10"
+                      : "border-nominal/40 text-nominal bg-nominal/10"
+                  }`}
+                >
+                  <Thermometer className="w-3 h-3" />
+                  {telemetry.gpu_temp_c.toFixed(0)} °C
+                </span>
+              )}
+              <span className="text-ink/60">
+                {telemetry?.vram_total_gb !== null &&
+                telemetry?.vram_total_gb !== undefined
+                  ? `VRAM ${
+                      telemetry.vram_used_gb !== null
+                        ? telemetry.vram_used_gb.toFixed(2)
+                        : "--"
+                    } / ${telemetry.vram_total_gb.toFixed(1)} GB`
+                  : "VRAM --"}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-baseline justify-between gap-3">
+            <span
+              className="text-[12px] text-ink/60 truncate"
+              title={telemetry?.gpu_name}
+            >
+              {telemetry?.gpu_name ?? "Detectando GPU..."}
+            </span>
+            <span className="font-mono text-[24px] font-semibold leading-none tabular-nums text-ink shrink-0">
+              {telemetry?.gpu_usage_percent !== null &&
+              telemetry?.gpu_usage_percent !== undefined
+                ? `${telemetry.gpu_usage_percent.toFixed(1)}%`
+                : "--"}
+            </span>
+          </div>
+
+          <SegmentedMeter
+            percent={telemetry?.gpu_usage_percent ?? 0}
+            colorClass="bg-nominal"
           />
         </div>
 

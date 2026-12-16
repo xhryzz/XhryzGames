@@ -1,11 +1,16 @@
 mod auth;
+mod autostart;
 mod booster;
 mod games;
+mod hardware;
 mod latency;
 mod notifications;
 mod safety;
+mod services;
+mod sessions;
 mod telemetry;
 mod tweaks;
+mod updater;
 
 use booster::BoosterState;
 use latency::LatencyState;
@@ -106,7 +111,7 @@ fn has_other_instance_running() -> bool {
     })
 }
 
-fn create_main_window(app: &tauri::App) -> Result<tauri::WebviewWindow, String> {
+fn create_main_window(app: &tauri::App, start_minimized: bool) -> Result<tauri::WebviewWindow, String> {
     // Isolate elevated vs non-elevated WebView2 user data folders to prevent Windows 11 UAC lock/ACL crashes
     let folder_name = if safety::is_elevated() {
         "WebView2_Admin"
@@ -129,9 +134,9 @@ fn create_main_window(app: &tauri::App) -> Result<tauri::WebviewWindow, String> 
             .min_inner_size(980.0, 640.0)
             .resizable(true)
             .center()
-            .maximized(true)
-            .focused(true)
-            .visible(true)
+            .maximized(!start_minimized)
+            .focused(!start_minimized)
+            .visible(!start_minimized)
             .decorations(false)
             .transparent(false)
             .background_color(Color(17, 19, 23, 255))
@@ -179,9 +184,11 @@ pub fn run() {
         );
     }));
 
+    let start_minimized = std::env::args().any(|a| a.eq_ignore_ascii_case("--minimized"));
+
     let run_result = tauri::Builder::default()
-        .setup(|app| {
-            let main_win = match create_main_window(app) {
+        .setup(move |app| {
+            let main_win = match create_main_window(app, start_minimized) {
                 Ok(w) => w,
                 Err(e) => {
                     append_crash_log(&format!("MAIN_WINDOW_FATAL: {}", e));
@@ -226,6 +233,7 @@ pub fn run() {
                             let _ = latency_state.set_low_latency(false);
                             let _ =
                                 booster::restore_eco_mode_apps(&booster_state.eco_throttled_pids);
+                            let _ = services::resume_paused_services(&booster_state.paused_services);
                             app.exit(0);
                         }
                         _ => {}
@@ -254,7 +262,12 @@ pub fn run() {
                 append_crash_log(&format!("TRAY_INIT_WARN: {}", e));
             }
 
-            promote_window_foreground(&main_win);
+            // Start Auto-Turbo background game detector (works even while minimized to System Tray)
+            booster::start_auto_game_watcher(app.handle().clone());
+
+            if !start_minimized {
+                promote_window_foreground(&main_win);
+            }
             Ok(())
         })
         .manage(TelemetryState::new())
@@ -304,6 +317,13 @@ pub fn run() {
             games::add_custom_game,
             games::remove_custom_game,
             games::launch_game_with_turbo,
+            // Sessions history, Autostart & Mandatory Auto-Updater
+            sessions::get_game_sessions,
+            sessions::clear_game_sessions,
+            autostart::get_autostart_enabled,
+            autostart::set_autostart_enabled,
+            updater::check_for_update,
+            updater::install_mandatory_update,
         ])
         .run(tauri::generate_context!());
 
@@ -371,13 +391,31 @@ mod tests {
     }
 
     #[test]
-    fn test_real_tweaks_registry_read_all_12() {
+    fn test_real_tweaks_registry_read_all_13() {
         let list = tweaks::get_all_tweaks();
         println!("[TEST TWEAKS] Total cargados: {}", list.len());
         for t in &list {
             println!("  - [{}] {} => enabled={}", t.category, t.id, t.enabled);
         }
-        assert_eq!(list.len(), 12, "Deben existir exactamente 12 tweaks reales");
+        assert_eq!(list.len(), 13, "Deben existir exactamente 13 tweaks reales (incluyendo MPO)");
+        assert!(list.iter().any(|t| t.id == "disable_mpo"));
+    }
+
+    #[test]
+    fn test_real_gpu_and_sensors_snapshot() {
+        let hw = hardware::sample_hardware_once();
+        println!(
+            "[TEST HARDWARE] GPU: {} | Usage: {:?}% | VRAM: {:?}/{:?} GB | GPU Temp: {:?} C | CPU Temp: {:?} C",
+            hw.gpu_name, hw.gpu_usage_percent, hw.vram_used_gb, hw.vram_total_gb, hw.gpu_temp_c, hw.cpu_temp_c
+        );
+        assert!(!hw.gpu_name.is_empty(), "Debe detectarse un adaptador gráfico");
+    }
+
+    #[test]
+    fn test_updater_semver_comparison() {
+        assert!(updater::parse_semver("v3.2.0") > updater::parse_semver("3.1.0"));
+        assert!(updater::parse_semver("3.1.1") > updater::parse_semver("3.1.0"));
+        assert_eq!(updater::parse_semver("v3.1.0"), updater::parse_semver("3.1.0"));
     }
 
     #[test]

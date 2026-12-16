@@ -36,9 +36,9 @@ export function ActiveSessionBar({ session, onStop }: ActiveSessionBarProps) {
         <div className="flex items-center gap-2 min-w-0 text-[12px]">
           <Shield className="w-3.5 h-3.5 text-nominal shrink-0" />
           <span className="font-semibold text-ink truncate">
-            Guardia activa: {session.game_name}
+            {session.auto_triggered ? "Auto-Turbo activo" : "Guardia activa"}: {session.game_name}
           </span>
-          <span className="hidden md:inline text-ink/55 truncate">
+          <span className="hidden lg:inline text-ink/55 truncate">
             ({session.status_label})
           </span>
         </div>
@@ -48,14 +48,24 @@ export function ActiveSessionBar({ session, onStop }: ActiveSessionBarProps) {
         <span className="text-nominal">
           Timer {session.timer_ms.toFixed(2)} ms
         </span>
+        {session.affinity_applied && (
+          <span className="text-nominal hidden md:inline">
+            Afinidad CPU
+          </span>
+        )}
+        {session.services_paused > 0 && (
+          <span className="text-ink/75 hidden sm:inline">
+            {session.services_paused} serv. pausados
+          </span>
+        )}
         {session.eco_throttled_apps.length > 0 && (
-          <span className="text-ink/70 hidden sm:inline">
+          <span className="text-ink/70 hidden xl:inline">
             Eco: {session.eco_throttled_apps.length} app(s)
           </span>
         )}
-        {session.auto_ram_trims > 0 && (
+        {session.auto_ram_freed_mb > 0 && (
           <span className="text-nominal hidden sm:inline">
-            Auto-RAM: +{session.auto_ram_freed_mb.toFixed(0)} MB
+            RAM: +{session.auto_ram_freed_mb.toFixed(0)} MB
           </span>
         )}
         <span className="text-ink/75">

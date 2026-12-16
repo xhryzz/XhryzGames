@@ -9,6 +9,7 @@ import type {
   CleanExecutionResult,
   CleanTargetScan,
   DetectedGame,
+  GameSessionRecord,
   MemoryTrimResult,
   NavTab,
   NetworkPingSample,
@@ -20,6 +21,7 @@ import type {
   TimerResolutionInfo,
   TurboBoostResult,
   TweakInfo,
+  UpdateInfo,
   UserProfile,
 } from "./types";
 import { TitleBar } from "./components/TitleBar";
@@ -27,6 +29,7 @@ import { Sidebar } from "./components/Sidebar";
 import { BootSplash } from "./components/BootSplash";
 import { RebootBanner } from "./components/RebootBanner";
 import { UsageGuideModal } from "./components/UsageGuideModal";
+import { MandatoryUpdateModal } from "./components/MandatoryUpdateModal";
 import {
   GameLaunchOverlay,
   type GameLaunchStageState,
@@ -78,6 +81,11 @@ export default function App() {
   const [ramBusy, setRamBusy] = useState(false);
   const [lastRamTrim, setLastRamTrim] = useState<MemoryTrimResult | null>(null);
   const [sweepKey, setSweepKey] = useState(0);
+  const [autostartEnabled, setAutostartEnabled] = useState(false);
+  const [autostartBusy, setAutostartBusy] = useState(false);
+  const [gameSessions, setGameSessions] = useState<GameSessionRecord[]>([]);
+  const [mandatoryUpdate, setMandatoryUpdate] = useState<UpdateInfo | null>(null);
+  const wasSessionActive = useRef(false);
 
   // Game Launch Choreographed Overlay Loader
   const [launchModal, setLaunchModal] = useState<GameLaunchStageState | null>(
@@ -248,7 +256,25 @@ export default function App() {
             setBoosterConfig(cfg);
           })
           .catch(() => {}),
+        api
+          .getAutostartEnabled()
+          .then((en) => !cancelled && setAutostartEnabled(en))
+          .catch(() => {}),
+        api
+          .getGameSessions()
+          .then((list) => !cancelled && setGameSessions(list))
+          .catch(() => {}),
       ]).finally(() => stepDone("Motor listo"));
+
+      // Background mandatory update check against GitHub Releases (non-blocking if offline)
+      api
+        .checkForUpdate()
+        .then((info) => {
+          if (!cancelled && info.update_available && info.mandatory) {
+            setMandatoryUpdate(info);
+          }
+        })
+        .catch(() => {});
 
       await Promise.all([pAuth, pTelemetry, pSafety, pTweaks, pLatency, minDisplay]);
       if (!cancelled) {
@@ -295,7 +321,16 @@ export default function App() {
       if (tick % 2 === 0) {
         try {
           const sess = await api.getActiveGameSession();
-          if (active) setActiveSession(sess);
+          if (active) {
+            setActiveSession(sess);
+            if (wasSessionActive.current && !sess.active) {
+              api
+                .getGameSessions()
+                .then((list) => active && setGameSessions(list))
+                .catch(() => {});
+            }
+            wasSessionActive.current = sess.active;
+          }
         } catch {
           // ignore
         }
@@ -395,10 +430,45 @@ export default function App() {
       const msg = await api.stopGameSessionGuardian();
       const sess = await api.getActiveGameSession();
       setActiveSession(sess);
+      const list = await api.getGameSessions().catch(() => null);
+      if (list) setGameSessions(list);
       await refreshTimer();
       pushNotice("ok", "Guardia de sesión detenida", msg);
     } catch (err) {
       pushNotice("error", "Error al detener guardia", formatInvokeError(err));
+    }
+  };
+
+  const handleToggleAutostart = async (enable: boolean) => {
+    setAutostartBusy(true);
+    try {
+      const result = await api.setAutostartEnabled(enable);
+      setAutostartEnabled(result);
+      pushNotice(
+        "ok",
+        result ? "Inicio con Windows activado" : "Inicio con Windows desactivado",
+        result
+          ? "XhryzGames arrancará silencioso en la bandeja al encender tu PC."
+          : "Se eliminó la tarea de inicio automático."
+      );
+    } catch (err) {
+      pushNotice(
+        "error",
+        "No se pudo cambiar el inicio automático",
+        formatInvokeError(err)
+      );
+    } finally {
+      setAutostartBusy(false);
+    }
+  };
+
+  const handleClearGameSessions = async () => {
+    try {
+      await api.clearGameSessions();
+      setGameSessions([]);
+      pushNotice("ok", "Historial limpiado", "Se han borrado los registros de partidas.");
+    } catch (err) {
+      pushNotice("error", "No se pudo limpiar el historial", formatInvokeError(err));
     }
   };
 
@@ -765,12 +835,17 @@ export default function App() {
                       turboBusy={turboBusy}
                       turboResult={turboResult}
                       boosterConfig={boosterConfig}
+                      autostartEnabled={autostartEnabled}
+                      autostartBusy={autostartBusy}
+                      gameSessions={gameSessions}
                       ramBusy={ramBusy}
                       lastRamTrim={lastRamTrim}
                       sweepKey={sweepKey}
                       onToggleTurbo={handleToggleTurbo}
                       onTrimRam={handleTrimRam}
                       onToggleLowLatencyTimer={handleToggleLowLatencyTimer}
+                      onToggleAutostart={handleToggleAutostart}
+                      onClearGameSessions={handleClearGameSessions}
                       onMeasurePing={handleMeasurePing}
                       onRefreshRunningApps={refreshRunningApps}
                       onUpdateConfig={handleUpdateBoosterConfig}
@@ -862,6 +937,11 @@ export default function App() {
             </main>
           </div>
         )}
+
+        {/* Mandatory Update Blocking Modal (when newer GitHub Release exists) */}
+        <AnimatePresence>
+          {mandatoryUpdate && <MandatoryUpdateModal info={mandatoryUpdate} />}
+        </AnimatePresence>
 
         {/* Action Telemetry Toast (available on Auth, Paywall and Workspace) */}
         <AnimatePresence>

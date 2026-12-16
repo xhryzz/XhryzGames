@@ -1,9 +1,13 @@
+use crate::hardware::HardwareMonitor;
 use crate::latency::LatencyState;
 use crate::safety::{
     app_data_dir, backup_power_plan_once, decode_windows_oem, get_active_power_plan, load_backup,
     CREATE_NO_WINDOW,
 };
+use crate::services::{pause_heavy_services, resume_paused_services};
+use crate::sessions::{save_session_record, GameSessionRecord};
 use crate::telemetry::TelemetryState;
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -14,7 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 use sysinfo::{MemoryRefreshKind, ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, LUID};
 use windows::Win32::Security::{
@@ -23,10 +27,64 @@ use windows::Win32::Security::{
 };
 use windows::Win32::System::ProcessStatus::EmptyWorkingSet;
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, OpenProcess, OpenProcessToken, SetPriorityClass, HIGH_PRIORITY_CLASS,
-    IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, PROCESS_QUERY_LIMITED_INFORMATION,
-    PROCESS_SET_INFORMATION, PROCESS_SET_QUOTA,
+    GetCurrentProcess, OpenProcess, OpenProcessToken, SetPriorityClass, SetProcessAffinityMask,
+    HIGH_PRIORITY_CLASS, IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION, PROCESS_SET_QUOTA,
 };
+
+fn default_true() -> bool {
+    true
+}
+
+/// Popular PC game executables recognized automatically by Auto-Turbo even if not scanned from Steam/Epic/Riot.
+const KNOWN_AUTO_GAME_EXES: &[(&str, &str)] = &[
+    ("valorant-win64-shipping.exe", "VALORANT"),
+    ("fortniteclient-win64-shipping.exe", "Fortnite"),
+    ("cs2.exe", "Counter-Strike 2"),
+    ("csgo.exe", "Counter-Strike"),
+    ("league of legends.exe", "League of Legends"),
+    ("minecraft.windows.exe", "Minecraft Bedrock"),
+    ("robloxplayerbeta.exe", "Roblox"),
+    ("gta5.exe", "GTA V"),
+    ("gta5_enhanced.exe", "GTA V Enhanced"),
+    ("fivem_gtaprocess.exe", "FiveM (GTA V)"),
+    ("r5apex.exe", "Apex Legends"),
+    ("r5apex_dx12.exe", "Apex Legends"),
+    ("rocketleague.exe", "Rocket League"),
+    ("rustclient.exe", "Rust"),
+    ("overwatch.exe", "Overwatch 2"),
+    ("cod.exe", "Call of Duty"),
+    ("eldenring.exe", "Elden Ring"),
+    ("cyberpunk2077.exe", "Cyberpunk 2077"),
+    ("rdr2.exe", "Red Dead Redemption 2"),
+    ("tslgame.exe", "PUBG: Battlegrounds"),
+    ("rainbowsix.exe", "Rainbow Six Siege"),
+    ("rainbowsix_dx11.exe", "Rainbow Six Siege"),
+    ("dota2.exe", "Dota 2"),
+    ("geometrydash.exe", "Geometry Dash"),
+    ("terraria.exe", "Terraria"),
+    ("deadbydaylight-win64-shipping.exe", "Dead by Daylight"),
+    ("escapefromtarkov.exe", "Escape from Tarkov"),
+    ("helldivers2.exe", "Helldivers 2"),
+    ("marvel-win64-shipping.exe", "Marvel Rivals"),
+    ("fc24.exe", "EA SPORTS FC 24"),
+    ("fc25.exe", "EA SPORTS FC 25"),
+    ("genshinimpact.exe", "Genshin Impact"),
+    ("starrail.exe", "Honkai: Star Rail"),
+    ("palworld-win64-shipping.exe", "Palworld"),
+    ("among us.exe", "Among Us"),
+    ("fallguys_client_game.exe", "Fall Guys"),
+    ("lethal company.exe", "Lethal Company"),
+    ("baldursgate3.exe", "Baldur's Gate 3"),
+    ("bg3_dx11.exe", "Baldur's Gate 3"),
+    ("witcher3.exe", "The Witcher 3"),
+    ("hl2.exe", "Half-Life 2 / Source"),
+    ("tf_win64.exe", "Team Fortress 2"),
+    ("destiny2.exe", "Destiny 2"),
+    ("warframe.x64.exe", "Warframe"),
+    ("aces.exe", "War Thunder"),
+    ("worldoftanks.exe", "World of Tanks"),
+];
 
 const ULTIMATE_PERF_GUID: &str = "e9a42b02-d5df-448d-aa00-03f14749eb61";
 const HIGH_PERF_GUID: &str = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
@@ -105,6 +163,10 @@ pub struct BoosterConfig {
     pub high_power_plan: bool,
     pub low_latency_timer: bool,
     pub auto_ram_guard: bool,
+    #[serde(default = "default_true")]
+    pub auto_turbo_games: bool,
+    #[serde(default = "default_true")]
+    pub pause_heavy_services: bool,
     /// Processes the user explicitly allows Turbo to close (starts with silent system tasks only, NEVER Chrome).
     pub target_processes: Vec<String>,
 }
@@ -129,6 +191,8 @@ impl Default for BoosterConfig {
             high_power_plan: true,
             low_latency_timer: true,
             auto_ram_guard: true,
+            auto_turbo_games: true,
+            pause_heavy_services: true,
             target_processes: DEFAULT_SAFE_CLOSE_TARGETS
                 .iter()
                 .map(|s| s.to_string())
@@ -155,6 +219,9 @@ pub struct ActiveGameSession {
     pub started_at_unix: u64,
     pub elapsed_seconds: u64,
     pub priority_boosted: bool,
+    pub affinity_applied: bool,
+    pub services_paused: usize,
+    pub auto_triggered: bool,
     pub timer_ms: f64,
     pub eco_throttled_apps: Vec<String>,
     pub auto_ram_trims: usize,
@@ -172,6 +239,9 @@ impl Default for ActiveGameSession {
             started_at_unix: 0,
             elapsed_seconds: 0,
             priority_boosted: false,
+            affinity_applied: false,
+            services_paused: 0,
+            auto_triggered: false,
             timer_ms: 15.63,
             eco_throttled_apps: Vec::new(),
             auto_ram_trims: 0,
@@ -182,9 +252,10 @@ impl Default for ActiveGameSession {
 }
 
 pub struct BoosterState {
-    pub turbo_active: Mutex<bool>,
-    pub config: Mutex<BoosterConfig>,
+    pub turbo_active: Arc<Mutex<bool>>,
+    pub config: Arc<Mutex<BoosterConfig>>,
     pub eco_throttled_pids: Arc<Mutex<HashSet<u32>>>,
+    pub paused_services: Arc<Mutex<Vec<String>>>,
     pub active_session: Arc<Mutex<ActiveGameSession>>,
     pub guardian_stop: Arc<AtomicBool>,
 }
@@ -193,9 +264,10 @@ impl BoosterState {
     pub fn new() -> Self {
         let cfg = load_booster_config();
         Self {
-            turbo_active: Mutex::new(false),
-            config: Mutex::new(cfg),
+            turbo_active: Arc::new(Mutex::new(false)),
+            config: Arc::new(Mutex::new(cfg)),
             eco_throttled_pids: Arc::new(Mutex::new(HashSet::new())),
+            paused_services: Arc::new(Mutex::new(Vec::new())),
             active_session: Arc::new(Mutex::new(ActiveGameSession::default())),
             guardian_stop: Arc::new(AtomicBool::new(false)),
         }
@@ -453,6 +525,37 @@ pub fn set_process_high_priority(pid: u32) -> bool {
     set_process_priority_class(pid, HIGH_PRIORITY_CLASS)
 }
 
+/// Optimizes CPU core affinity for a running game process:
+/// On CPUs with >= 6 logical cores, keeps Core 0 free for Windows interrupts/DPCs
+/// so the game runs on uninterrupted cores without frame-time spikes.
+/// On dual/quad-core PCs (<= 5 logical cores), keeps all cores available so nothing is starved.
+pub fn apply_game_cpu_affinity(pid: u32) -> bool {
+    let logical_cores = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
+    if logical_cores < 6 {
+        return false;
+    }
+    let usable = logical_cores.min(63);
+    let mask: usize = ((1usize << usable) - 1) & !1usize;
+    if mask == 0 {
+        return false;
+    }
+    unsafe {
+        if let Ok(handle) = OpenProcess(
+            PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION,
+            false,
+            pid,
+        ) {
+            let ok = SetProcessAffinityMask(handle, mask).is_ok();
+            let _ = CloseHandle(handle);
+            ok
+        } else {
+            false
+        }
+    }
+}
+
 /// Lowers CPU priority to IDLE_PRIORITY_CLASS and trims standby RAM on open browsers / user apps
 /// WITHOUT closing them, keeping Chrome tabs, Discord calls, etc. completely intact.
 pub fn apply_eco_mode_to_apps(
@@ -570,6 +673,7 @@ pub fn boost_running_game_processes_internal(known_exes: &[String]) -> Vec<Strin
     for (pid, proc_info) in sys.processes() {
         let name = proc_info.name().to_string_lossy().to_string();
         if known_set.contains(&name.to_lowercase()) && set_process_high_priority(pid.as_u32()) {
+            let _ = apply_game_cpu_affinity(pid.as_u32());
             if !boosted.contains(&name) {
                 boosted.push(name);
             }
@@ -578,25 +682,58 @@ pub fn boost_running_game_processes_internal(known_exes: &[String]) -> Vec<Strin
     boosted
 }
 
-pub fn start_game_session_guardian(
-    game_name: String,
-    exe_name: Option<String>,
-    timer_ms: f64,
-    eco_apps: Vec<String>,
-    auto_ram_guard: bool,
-    session_arc: Arc<Mutex<ActiveGameSession>>,
-    stop_flag: Arc<AtomicBool>,
-    eco_pids: Arc<Mutex<HashSet<u32>>>,
-) {
+pub struct GuardianLaunchParams {
+    pub game_name: String,
+    pub exe_name: Option<String>,
+    pub timer_ms: f64,
+    pub eco_apps: Vec<String>,
+    pub auto_ram_guard: bool,
+    pub pause_services: bool,
+    pub auto_triggered: bool,
+    pub initial_ram_freed_mb: f64,
+    pub session_arc: Arc<Mutex<ActiveGameSession>>,
+    pub stop_flag: Arc<AtomicBool>,
+    pub eco_pids: Arc<Mutex<HashSet<u32>>>,
+    pub paused_services: Arc<Mutex<Vec<String>>>,
+    pub hardware: Arc<HardwareMonitor>,
+    pub app_handle: Option<AppHandle>,
+}
+
+pub fn start_game_session_guardian(params: GuardianLaunchParams) {
+    let GuardianLaunchParams {
+        game_name,
+        exe_name,
+        timer_ms,
+        eco_apps,
+        auto_ram_guard,
+        pause_services,
+        auto_triggered,
+        initial_ram_freed_mb,
+        session_arc,
+        stop_flag,
+        eco_pids,
+        paused_services,
+        hardware,
+        app_handle,
+    } = params;
+
     // Stop any previous guardian thread first
     stop_flag.store(true, Ordering::SeqCst);
     std::thread::sleep(std::time::Duration::from_millis(80));
     stop_flag.store(false, Ordering::SeqCst);
 
+    let paused_names = if pause_services {
+        pause_heavy_services(&paused_services)
+    } else {
+        Vec::new()
+    };
+    let services_paused_count = paused_names.len();
+
     let now_unix = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
+    let started_iso = Utc::now().to_rfc3339();
 
     if let Ok(mut s) = session_arc.lock() {
         *s = ActiveGameSession {
@@ -607,11 +744,18 @@ pub fn start_game_session_guardian(
             started_at_unix: now_unix,
             elapsed_seconds: 0,
             priority_boosted: false,
+            affinity_applied: false,
+            services_paused: services_paused_count,
+            auto_triggered,
             timer_ms,
             eco_throttled_apps: eco_apps,
             auto_ram_trims: 0,
-            auto_ram_freed_mb: 0.0,
-            status_label: "Esperando proceso del juego...".to_string(),
+            auto_ram_freed_mb: initial_ram_freed_mb,
+            status_label: if auto_triggered {
+                format!("Auto-Turbo activo en {}", game_name)
+            } else {
+                "Esperando proceso del juego...".to_string()
+            },
         };
     }
 
@@ -626,6 +770,8 @@ pub fn start_game_session_guardian(
         let mut launch_wait_ticks = 0u32;
         let mut last_trim_tick = 0u64;
         let mut tick = 0u64;
+        let mut peak_gpu_temp: Option<f32> = hardware.snapshot().gpu_temp_c;
+        let mut affinity_ok = false;
 
         while !stop_flag.load(Ordering::SeqCst) {
             std::thread::sleep(std::time::Duration::from_secs(2));
@@ -633,6 +779,13 @@ pub fn start_game_session_guardian(
                 break;
             }
             tick += 1;
+
+            if let Some(t) = hardware.snapshot().gpu_temp_c {
+                peak_gpu_temp = Some(match peak_gpu_temp {
+                    Some(prev) => prev.max(t),
+                    None => t,
+                });
+            }
 
             sys.refresh_memory();
             sys.refresh_processes_specifics(
@@ -655,35 +808,90 @@ pub fn start_game_session_guardian(
                     (None, Some(pid)) => {
                         tracked_pid = Some(pid);
                         let boosted = set_process_high_priority(pid);
+                        affinity_ok = apply_game_cpu_affinity(pid);
                         if let Ok(mut s) = session_arc.lock() {
                             s.pid = Some(pid);
                             s.priority_boosted = boosted;
-                            s.status_label = if boosted {
-                                "Guardia activa: Prioridad Alta + Timer baja latencia".to_string()
+                            s.affinity_applied = affinity_ok;
+                            s.status_label = if auto_triggered {
+                                "Auto-Turbo: Prioridad Alta + Afinidad CPU + 0.50 ms".to_string()
+                            } else if boosted {
+                                "Guardia activa: Prioridad Alta + Afinidad CPU + 0.50 ms".to_string()
                             } else {
-                                "Guardia activa: Timer baja latencia en curso".to_string()
+                                "Guardia activa: Timer 0.50 ms en curso".to_string()
                             };
                         }
                     }
                     (Some(_), Some(pid)) => {
-                        // Keep priority elevated if launcher/game resets it
                         if tick % 10 == 0 {
                             let _ = set_process_high_priority(pid);
+                            if affinity_ok {
+                                let _ = apply_game_cpu_affinity(pid);
+                            }
                         }
                     }
                     (Some(_), None) => {
-                        // Game exited cleanly -> restore Eco apps & finish guardian
+                        // Game exited cleanly -> restore Eco apps, resume Windows services, release auto timer, and save post-game summary
                         restore_eco_mode_apps(&eco_pids);
-                        if let Ok(mut s) = session_arc.lock() {
+                        resume_paused_services(&paused_services);
+
+                        if auto_triggered {
+                            if let Some(ref app) = app_handle {
+                                let booster_st = app.state::<BoosterState>();
+                                let turbo_on = booster_st
+                                    .turbo_active
+                                    .lock()
+                                    .map(|g| *g)
+                                    .unwrap_or(false);
+                                if !turbo_on {
+                                    let lat_st = app.state::<LatencyState>();
+                                    let _ = lat_st.set_low_latency(false);
+                                    let store = load_backup();
+                                    if let Some(ref guid) = store.original_power_plan_guid {
+                                        let _ = Command::new("powercfg")
+                                            .args(["/setactive", guid])
+                                            .creation_flags(CREATE_NO_WINDOW)
+                                            .output();
+                                        app.state::<TelemetryState>().invalidate_power_cache();
+                                    }
+                                }
+                            }
+                        }
+
+                        let (elapsed_s, total_ram_mb) = if let Ok(mut s) = session_arc.lock() {
+                            let now = SystemTime::now()
+                                .duration_since(UNIX_EPOCH)
+                                .map(|d| d.as_secs())
+                                .unwrap_or(now_unix);
+                            s.elapsed_seconds = now.saturating_sub(s.started_at_unix);
                             s.active = false;
-                            s.status_label = "Sesión finalizada. Prioridades restauradas.".to_string();
+                            s.status_label =
+                                "Partida finalizada. Servicios y prioridades restaurados.".to_string();
+                            (s.elapsed_seconds, s.auto_ram_freed_mb)
+                        } else {
+                            (0, initial_ram_freed_mb)
+                        };
+
+                        if elapsed_s >= 10 {
+                            save_session_record(GameSessionRecord {
+                                id: String::new(),
+                                game_name: game_name.clone(),
+                                exe_name: exe_name.clone(),
+                                started_at_iso: started_iso.clone(),
+                                duration_seconds: elapsed_s,
+                                ram_recovered_mb: total_ram_mb,
+                                timer_ms,
+                                services_paused: services_paused_count,
+                                affinity_applied: affinity_ok,
+                                auto_triggered,
+                                peak_gpu_temp_c: peak_gpu_temp,
+                            });
                         }
                         break;
                     }
                     (None, None) => {
                         launch_wait_ticks += 1;
                         if launch_wait_ticks > 30 {
-                            // Launcher might use another exe name; stay active in general low-latency mode
                             if let Ok(mut s) = session_arc.lock() {
                                 s.status_label =
                                     "Guardia activa en modo baja latencia (juego en ejecución)"
@@ -726,6 +934,121 @@ pub fn start_game_session_guardian(
     });
 }
 
+/// Runs silently in the background (even while minimized to System Tray).
+/// Detects when the user opens ANY known or installed game and engages Turbo + 0.50 ms + Eco Mode + Service Pause automatically.
+pub fn start_auto_game_watcher(app: AppHandle) {
+    std::thread::spawn(move || {
+        // Build lookup map of known games + user's installed library (refreshed every 60s)
+        let mut game_map: HashMap<String, String> = HashMap::new();
+        for (exe, title) in KNOWN_AUTO_GAME_EXES {
+            game_map.insert(exe.to_lowercase(), (*title).to_string());
+        }
+
+        let mut sys = System::new_with_specifics(
+            RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing()),
+        );
+        let mut loops = 0u64;
+
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            loops += 1;
+
+            let booster = app.state::<BoosterState>();
+            let cfg = match booster.config.lock() {
+                Ok(g) => g.clone(),
+                Err(_) => continue,
+            };
+            if !cfg.auto_turbo_games {
+                continue;
+            }
+            let session_active = booster
+                .active_session
+                .lock()
+                .map(|s| s.active)
+                .unwrap_or(false);
+            if session_active {
+                continue;
+            }
+
+            // Periodically merge user's scanned/custom games
+            if loops == 1 || loops % 20 == 0 {
+                for g in crate::games::scan_installed_games_internal() {
+                    if let Some(exe) = g.exe_name {
+                        let lower = exe.to_lowercase();
+                        if !PROTECTED_SYSTEM_PROCESSES.contains(&lower.as_str()) {
+                            game_map.entry(lower).or_insert(g.name);
+                        }
+                    }
+                }
+            }
+
+            sys.refresh_processes_specifics(
+                ProcessesToUpdate::All,
+                true,
+                ProcessRefreshKind::nothing(),
+            );
+
+            let mut matched: Option<(String, String)> = None;
+            for proc_info in sys.processes().values() {
+                let raw = proc_info.name().to_string_lossy().to_string();
+                let lower = raw.to_lowercase();
+                if let Some(title) = game_map.get(&lower) {
+                    matched = Some((title.clone(), raw));
+                    break;
+                }
+            }
+
+            if let Some((game_title, exe_name)) = matched {
+                let latency = app.state::<LatencyState>();
+                let telemetry = app.state::<TelemetryState>();
+
+                let timer_ms = if cfg.low_latency_timer {
+                    latency
+                        .set_low_latency(true)
+                        .map(|t| t.current_ms)
+                        .unwrap_or_else(|_| latency.query().current_ms)
+                } else {
+                    latency.query().current_ms
+                };
+
+                if cfg.high_power_plan {
+                    let _ = activate_performance_power_plan_internal();
+                    telemetry.invalidate_power_cache();
+                }
+
+                let eco_apps = if cfg.eco_mode_apps {
+                    apply_eco_mode_to_apps(&cfg, &booster.eco_throttled_pids)
+                } else {
+                    Vec::new()
+                };
+
+                let ram_freed = if cfg.trim_ram {
+                    trim_working_sets_internal().mb_freed
+                } else {
+                    0.0
+                };
+
+                start_game_session_guardian(GuardianLaunchParams {
+                    game_name: game_title,
+                    exe_name: Some(exe_name),
+                    timer_ms,
+                    eco_apps,
+                    auto_ram_guard: cfg.auto_ram_guard,
+                    pause_services: cfg.pause_heavy_services,
+                    auto_triggered: true,
+                    initial_ram_freed_mb: ram_freed,
+                    session_arc: Arc::clone(&booster.active_session),
+                    stop_flag: Arc::clone(&booster.guardian_stop),
+                    eco_pids: Arc::clone(&booster.eco_throttled_pids),
+                    paused_services: Arc::clone(&booster.paused_services),
+                    hardware: Arc::clone(&telemetry.hardware),
+                    app_handle: Some(app.clone()),
+                });
+            }
+        }
+    });
+}
+
 #[tauri::command]
 pub async fn trim_ram_now() -> Result<MemoryTrimResult, String> {
     tokio::task::spawn_blocking(trim_working_sets_internal)
@@ -756,17 +1079,33 @@ pub fn stop_game_session_guardian(
 ) -> Result<String, String> {
     booster.guardian_stop.store(true, Ordering::SeqCst);
     let restored_apps = restore_eco_mode_apps(&booster.eco_throttled_pids);
+    let resumed_svcs = resume_paused_services(&booster.paused_services);
     let turbo_is_on = booster.turbo_active.lock().map(|g| *g).unwrap_or(false);
     if !turbo_is_on {
         let _ = latency.set_low_latency(false);
     }
     if let Ok(mut s) = booster.active_session.lock() {
+        if s.active && s.elapsed_seconds >= 10 {
+            save_session_record(GameSessionRecord {
+                id: String::new(),
+                game_name: s.game_name.clone(),
+                exe_name: s.exe_name.clone(),
+                started_at_iso: Utc::now().to_rfc3339(),
+                duration_seconds: s.elapsed_seconds,
+                ram_recovered_mb: s.auto_ram_freed_mb,
+                timer_ms: s.timer_ms,
+                services_paused: s.services_paused,
+                affinity_applied: s.affinity_applied,
+                auto_triggered: s.auto_triggered,
+                peak_gpu_temp_c: None,
+            });
+        }
         s.active = false;
         s.status_label = "Guardia detenida manualmente.".to_string();
     }
     Ok(format!(
-        "Guardia detenida. {} proceso(s) devueltos a prioridad normal.",
-        restored_apps
+        "Guardia detenida. {} proceso(s) y {} servicio(s) restaurados.",
+        restored_apps, resumed_svcs
     ))
 }
 
@@ -896,8 +1235,9 @@ pub async fn activate_turbo_boost(
     };
 
     let eco_pids = Arc::clone(&booster.eco_throttled_pids);
+    let paused_svcs = Arc::clone(&booster.paused_services);
     let result = tokio::task::spawn_blocking(move || {
-        activate_turbo_boost_sync(cfg, timer_ms, eco_pids)
+        activate_turbo_boost_sync(cfg, timer_ms, eco_pids, paused_svcs)
     })
     .await
     .map_err(|e| format!("Error interno durante Turbo Boost: {}", e))?;
@@ -914,6 +1254,7 @@ fn activate_turbo_boost_sync(
     cfg: BoosterConfig,
     timer_ms: f64,
     eco_pids: Arc<Mutex<HashSet<u32>>>,
+    paused_svcs: Arc<Mutex<Vec<String>>>,
 ) -> TurboBoostResult {
     let mut steps = Vec::new();
 
@@ -981,18 +1322,29 @@ fn activate_turbo_boost_sync(
         Vec::new()
     };
 
-    let proc_detail = match (eco_throttled_apps.is_empty(), processes_closed.is_empty()) {
-        (false, false) => format!(
-            "Modo Eco (sin cerrar): {} | Cerrados: {}",
-            eco_throttled_apps.join(", "),
-            processes_closed.join(", ")
-        ),
-        (false, true) => format!(
-            "Modo Eco aplicado sin cerrar ventanas: {}",
-            eco_throttled_apps.join(", ")
-        ),
-        (true, false) => format!("Tareas silenciosas cerradas: {}", processes_closed.join(", ")),
-        (true, true) => "Sin navegadores ni tareas secundarias que limitar.".to_string(),
+    let paused_service_names = if cfg.pause_heavy_services {
+        pause_heavy_services(&paused_svcs)
+    } else {
+        Vec::new()
+    };
+
+    let mut proc_parts = Vec::new();
+    if !eco_throttled_apps.is_empty() {
+        proc_parts.push(format!("Modo Eco: {}", eco_throttled_apps.join(", ")));
+    }
+    if !paused_service_names.is_empty() {
+        proc_parts.push(format!(
+            "Servicios pausados: {}",
+            paused_service_names.join(", ")
+        ));
+    }
+    if !processes_closed.is_empty() {
+        proc_parts.push(format!("Cerrados: {}", processes_closed.join(", ")));
+    }
+    let proc_detail = if proc_parts.is_empty() {
+        "Sin apps ni servicios pesados que frenar.".to_string()
+    } else {
+        proc_parts.join(" | ")
     };
     steps.push(TurboStepReport {
         id: "processes".to_string(),
@@ -1064,14 +1416,15 @@ pub fn deactivate_turbo_boost(
     let store = load_backup();
     let _ = latency.set_low_latency(false);
     let restored_eco = restore_eco_mode_apps(&booster.eco_throttled_pids);
+    let resumed_svcs = resume_paused_services(&booster.paused_services);
     booster.guardian_stop.store(true, Ordering::SeqCst);
     if let Ok(mut s) = booster.active_session.lock() {
         s.active = false;
     }
 
     let mut restored_msg = format!(
-        "Modo Turbo desactivado. Temporizador estándar restaurado y {} app(s) devueltas a prioridad normal.",
-        restored_eco
+        "Modo Turbo desactivado. {} app(s) y {} servicio(s) restaurados.",
+        restored_eco, resumed_svcs
     );
 
     if let Some(ref guid) = store.original_power_plan_guid {

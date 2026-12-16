@@ -6,6 +6,7 @@ import type {
   CleanTargetScan,
   DetectedGame,
   GameLaunchResult,
+  GameSessionRecord,
   MemoryTrimResult,
   NetworkPingSample,
   PotatoPresetResult,
@@ -19,6 +20,7 @@ import type {
   TurboBoostResult,
   TweakApplyResult,
   TweakInfo,
+  UpdateInfo,
 } from "../types";
 
 export function formatInvokeError(err: unknown): string {
@@ -83,4 +85,15 @@ export const api = {
   removeCustomGame: (id: string) => invoke<void>("remove_custom_game", { id }),
   launchGameWithTurbo: (game: DetectedGame) =>
     invoke<GameLaunchResult>("launch_game_with_turbo", { game }),
+
+  getGameSessions: () => invoke<GameSessionRecord[]>("get_game_sessions"),
+  clearGameSessions: () => invoke<void>("clear_game_sessions"),
+
+  getAutostartEnabled: () => invoke<boolean>("get_autostart_enabled"),
+  setAutostartEnabled: (enable: boolean) =>
+    invoke<boolean>("set_autostart_enabled", { enable }),
+
+  checkForUpdate: () => invoke<UpdateInfo>("check_for_update"),
+  installMandatoryUpdate: (downloadUrl: string, version: string) =>
+    invoke<void>("install_mandatory_update", { downloadUrl, version }),
 };

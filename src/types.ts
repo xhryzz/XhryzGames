@@ -75,6 +75,12 @@ export interface TelemetrySnapshot {
   active_power_plan_name: string;
   active_power_plan_guid: string;
   is_admin: boolean;
+  gpu_name: string;
+  gpu_usage_percent: number | null;
+  vram_used_gb: number | null;
+  vram_total_gb: number | null;
+  gpu_temp_c: number | null;
+  cpu_temp_c: number | null;
 }
 
 export interface TimerResolutionInfo {
@@ -99,6 +105,8 @@ export interface BoosterConfig {
   high_power_plan: boolean;
   low_latency_timer: boolean;
   auto_ram_guard: boolean;
+  auto_turbo_games: boolean;
+  pause_heavy_services: boolean;
   target_processes: string[];
 }
 
@@ -118,11 +126,44 @@ export interface ActiveGameSession {
   started_at_unix: number;
   elapsed_seconds: number;
   priority_boosted: boolean;
+  affinity_applied: boolean;
+  services_paused: number;
+  auto_triggered: boolean;
   timer_ms: number;
   eco_throttled_apps: string[];
   auto_ram_trims: number;
   auto_ram_freed_mb: number;
   status_label: string;
+}
+
+export interface GameSessionRecord {
+  id: string;
+  game_name: string;
+  exe_name: string | null;
+  started_at_iso: string;
+  duration_seconds: number;
+  ram_recovered_mb: number;
+  timer_ms: number;
+  services_paused: number;
+  affinity_applied: boolean;
+  auto_triggered: boolean;
+  peak_gpu_temp_c: number | null;
+}
+
+export interface UpdateInfo {
+  update_available: boolean;
+  mandatory: boolean;
+  current_version: string;
+  latest_version: string;
+  release_notes: string;
+  download_url: string;
+  asset_name: string;
+}
+
+export interface UpdateProgressEvent {
+  percent: number;
+  downloaded_mb: number;
+  total_mb: number;
 }
 
 export interface MemoryTrimResult {

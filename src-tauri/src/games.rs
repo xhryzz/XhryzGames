@@ -1,7 +1,7 @@
 use crate::booster::{
     activate_performance_power_plan_internal, apply_eco_mode_to_apps,
     close_background_processes_internal, start_game_session_guardian, trim_working_sets_internal,
-    BoosterState,
+    BoosterState, GuardianLaunchParams,
 };
 use crate::latency::LatencyState;
 use crate::safety::{app_data_dir, CREATE_NO_WINDOW};
@@ -589,6 +589,8 @@ pub async fn launch_game_with_turbo(
     };
 
     let eco_pids = Arc::clone(&booster.eco_throttled_pids);
+    let paused_services = Arc::clone(&booster.paused_services);
+    let hardware = Arc::clone(&telemetry.hardware);
     let session_arc = Arc::clone(&booster.active_session);
     let stop_flag = Arc::clone(&booster.guardian_stop);
     let game_clone = game.clone();
@@ -653,17 +655,23 @@ pub async fn launch_game_with_turbo(
 
         launch_res.map_err(|e| format!("No se pudo lanzar {}: {}", game_clone.name, e))?;
 
-        // Start Active Game Session Guardian (Priority High + Auto Low-RAM Guard + Restore on Exit)
-        start_game_session_guardian(
-            game_clone.name.clone(),
-            game_clone.exe_name.clone(),
+        // Start Active Game Session Guardian (Priority High + CPU Affinity + Heavy Service Pause + Auto Low-RAM Guard + Restore on Exit)
+        start_game_session_guardian(GuardianLaunchParams {
+            game_name: game_clone.name.clone(),
+            exe_name: game_clone.exe_name.clone(),
             timer_ms,
-            eco_apps.clone(),
-            cfg_clone.auto_ram_guard,
+            eco_apps: eco_apps.clone(),
+            auto_ram_guard: cfg_clone.auto_ram_guard,
+            pause_services: cfg_clone.pause_heavy_services,
+            auto_triggered: false,
+            initial_ram_freed_mb: trim_res.mb_freed,
             session_arc,
             stop_flag,
             eco_pids,
-        );
+            paused_services,
+            hardware,
+            app_handle: None,
+        });
 
         let eco_note = if eco_apps.is_empty() {
             String::new()

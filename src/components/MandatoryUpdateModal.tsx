@@ -42,11 +42,41 @@ export function MandatoryUpdateModal({ info }: MandatoryUpdateModalProps) {
     }
   };
 
-  const notesLines = info.release_notes
-    .split("\n")
-    .map((l) => l.trim().replace(/^[-*#]+\s*/, ""))
-    .filter((l) => l.length > 4 && !l.toLowerCase().startsWith("descarga"))
-    .slice(0, 6);
+  // Extract only the feature bullet lines (skip headings and the "Descarga" section)
+  const rawLines = info.release_notes.split("\n");
+  const notesLines: string[] = [];
+  for (const raw of rawLines) {
+    const t = raw.trim();
+    if (!t) continue;
+    if (/^#{1,6}\s*descarga/i.test(t)) break;
+    if (/^#{1,6}\s/.test(t)) continue;
+    const cleaned = t.replace(/^[-*•]\s+/, "");
+    if (cleaned.length > 4) {
+      notesLines.push(cleaned);
+    }
+    if (notesLines.length >= 6) break;
+  }
+
+  const renderFormattedLine = (text: string) => {
+    const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+    return parts.map((part, idx) => {
+      if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+        return (
+          <strong key={idx} className="font-semibold text-ink">
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+        return (
+          <code key={idx} className="font-mono text-[11px] text-nominal">
+            {part.slice(1, -1)}
+          </code>
+        );
+      }
+      return <span key={idx}>{part}</span>;
+    });
+  };
 
   return (
     <div
@@ -93,10 +123,11 @@ export function MandatoryUpdateModal({ info }: MandatoryUpdateModalProps) {
               <div className="text-[12px] font-medium text-ink">
                 Novedades de v{info.latest_version}
               </div>
-              <ul className="space-y-1 text-[12px] text-ink/70">
+              <ul className="space-y-2 text-[12px] text-ink/75">
                 {notesLines.map((line, i) => (
-                  <li key={i} className="leading-snug">
-                    {line}
+                  <li key={i} className="leading-snug flex items-start gap-2">
+                    <span className="text-ignition font-mono shrink-0 mt-[1px]">—</span>
+                    <span>{renderFormattedLine(line)}</span>
                   </li>
                 ))}
               </ul>

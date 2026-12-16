@@ -42,7 +42,7 @@ La mayoría de "game boosters" consumen cientos de megabytes de RAM porque está
 
 1. Ve a la sección de [**Releases**](https://github.com/xhryzz/XhryzGames/releases/latest).
 2. Descarga la opción que prefieras:
-   - **`XhryzGames_3.1.0_x64-setup.exe`** *(Recomendado — Instalador Windows ligero con actualizador integrado)*.
+   - **`XhryzGames_3.1.1_x64-setup.exe`** *(Recomendado — Instalador Windows ligero con actualizador integrado)*.
    - **`xhryzgames.exe`** *(Versión portable sin instalación)*.
 3. Al abrirlo, acepta el aviso de **Administrador (UAC)** necesario para leer/escribir el Registro `HKLM`, gestionar planes de energía y recortar memoria RAM.
 4. Crea tu cuenta gratuita para activar **7 días de prueba completa sin tarjeta**, canjea una **key de regalo** o desbloquea la **licencia de por vida (pago único de 9,99 €)** con soporte para cupones.

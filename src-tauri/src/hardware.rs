@@ -27,16 +27,17 @@ pub struct HardwareMonitor {
 
 impl HardwareMonitor {
     pub fn new() -> Self {
-        let initial = sample_hardware_once();
-        let latest = Arc::new(Mutex::new(initial));
+        // IMPORTANT: Never call Components/DXGI/COM on the main UI thread before Tauri/tao calls OleInitialize(STA),
+        // otherwise Windows returns RPC_E_CHANGED_MODE. Perform all hardware polling strictly on a worker thread.
+        let latest = Arc::new(Mutex::new(HardwareSensors::default()));
         let bg = Arc::clone(&latest);
 
         std::thread::spawn(move || loop {
-            std::thread::sleep(Duration::from_millis(2500));
             let snapshot = sample_hardware_once();
             if let Ok(mut guard) = bg.lock() {
                 *guard = snapshot;
             }
+            std::thread::sleep(Duration::from_millis(2500));
         });
 
         Self { latest }

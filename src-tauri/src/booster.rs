@@ -754,7 +754,7 @@ pub fn start_game_session_guardian(params: GuardianLaunchParams) {
             status_label: if auto_triggered {
                 format!("Auto-Turbo activo en {}", game_name)
             } else {
-                "Esperando proceso del juego...".to_string()
+                "Iniciado: pulsa Jugar en el cliente (Turbo 0.50 ms ya activo)".to_string()
             },
         };
     }
@@ -814,11 +814,15 @@ pub fn start_game_session_guardian(params: GuardianLaunchParams) {
                             s.priority_boosted = boosted;
                             s.affinity_applied = affinity_ok;
                             s.status_label = if auto_triggered {
-                                "Auto-Turbo: Prioridad Alta + Afinidad CPU + 0.50 ms".to_string()
+                                if boosted {
+                                    "Auto-Turbo: Prioridad Alta + Afinidad CPU + 0.50 ms".to_string()
+                                } else {
+                                    "Auto-Turbo activo: 0.50 ms + Modo Eco + servicios pausados".to_string()
+                                }
                             } else if boosted {
                                 "Guardia activa: Prioridad Alta + Afinidad CPU + 0.50 ms".to_string()
                             } else {
-                                "Guardia activa: Timer 0.50 ms en curso".to_string()
+                                "Turbo activo en partida: 0.50 ms + Modo Eco + servicios pausados".to_string()
                             };
                         }
                     }

@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { RefreshCw, Play, Search, HardDrive, Plus, Trash2 } from "lucide-react";
-import type { DetectedGame } from "../types";
+import { RefreshCw, Play, Search, HardDrive, Plus, Trash2, Check } from "lucide-react";
+import type { ActiveGameSession, DetectedGame } from "../types";
 
 interface GamesViewProps {
   games: DetectedGame[];
   scanning: boolean;
   launchingId: string | null;
+  activeSession: ActiveGameSession | null;
   addingGame: boolean;
   onScan: () => void;
   onAddCustomGame: () => void;
@@ -26,6 +27,7 @@ export function GamesView({
   games,
   scanning,
   launchingId,
+  activeSession,
   addingGame,
   onScan,
   onAddCustomGame,
@@ -179,6 +181,16 @@ export function GamesView({
               {filtered.map((game) => {
                 const isLaunching = launchingId === game.id;
                 const isCustom = game.platform === "Personalizado";
+                const isActiveGame = Boolean(
+                  activeSession?.active &&
+                    (activeSession.game_name.toLowerCase() ===
+                      game.name.toLowerCase() ||
+                      (game.exe_name &&
+                        activeSession.exe_name &&
+                        activeSession.exe_name.toLowerCase() ===
+                          game.exe_name.toLowerCase()))
+                );
+                const isGameProcessRunning = isActiveGame && activeSession?.pid !== null;
                 return (
                   <div
                     key={game.id}
@@ -231,18 +243,32 @@ export function GamesView({
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}
-                      <motion.button
-                        type="button"
-                        disabled={launchingId !== null}
-                        onClick={() => onLaunchGame(game)}
-                        whileTap={prefersReduced ? undefined : { scale: 0.97 }}
-                        className="px-3 py-1.5 bg-ignition/15 hover:bg-ignition border border-ignition text-ignition hover:text-chassis text-[12px] font-medium flex items-center gap-1.5 transition-colors disabled:opacity-45"
-                      >
-                        <Play className="w-3 h-3 fill-current" />
-                        <span>
-                          {isLaunching ? "Iniciando..." : "Iniciar con Turbo"}
-                        </span>
-                      </motion.button>
+                      {isActiveGame ? (
+                        <div
+                          className="px-3 py-1.5 bg-nominal/15 border border-nominal text-nominal text-[12px] font-medium flex items-center gap-1.5"
+                          title={activeSession?.status_label}
+                        >
+                          <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
+                          <span>
+                            {isGameProcessRunning
+                              ? "Jugando (Turbo)"
+                              : "Iniciado (Turbo)"}
+                          </span>
+                        </div>
+                      ) : (
+                        <motion.button
+                          type="button"
+                          disabled={launchingId !== null}
+                          onClick={() => onLaunchGame(game)}
+                          whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+                          className="px-3 py-1.5 bg-ignition/15 hover:bg-ignition border border-ignition text-ignition hover:text-chassis text-[12px] font-medium flex items-center gap-1.5 transition-colors disabled:opacity-45"
+                        >
+                          <Play className="w-3 h-3 fill-current" />
+                          <span>
+                            {isLaunching ? "Iniciando..." : "Iniciar con Turbo"}
+                          </span>
+                        </motion.button>
+                      )}
                     </div>
                   </div>
                 );

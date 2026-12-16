@@ -884,6 +884,7 @@ export default function App() {
                       games={games}
                       scanning={gamesScanning}
                       launchingId={launchModal ? launchModal.game.id : null}
+                      activeSession={activeSession}
                       addingGame={addingGame}
                       onScan={handleScanGames}
                       onAddCustomGame={handleAddCustomGame}

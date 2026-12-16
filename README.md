@@ -8,7 +8,7 @@
 
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-111317?style=for-the-badge&logo=windows11&logoColor=E9EDF2)](https://github.com/xhryzz/XhryzGames/releases/latest)
 [![Tauri v2 + Rust](https://img.shields.io/badge/Core-Tauri%20v2%20%2B%20Rust-FF5A1F?style=for-the-badge&logo=rust&logoColor=111317)](https://v2.tauri.app/)
-[![Size](https://img.shields.io/badge/Instalador-1.9%20MB-2EC4B6?style=for-the-badge)](https://github.com/xhryzz/XhryzGames/releases/latest)
+[![Size](https://img.shields.io/badge/Instalador-2.4%20MB-2EC4B6?style=for-the-badge)](https://github.com/xhryzz/XhryzGames/releases/latest)
 [![License: MIT](https://img.shields.io/badge/Licencia-MIT-2A313D?style=for-the-badge)](LICENSE)
 
 [Descargar última versión (`.exe`)](https://github.com/xhryzz/XhryzGames/releases/latest) · [Capturas de pantalla](#-capturas-de-pantalla) · [Cómo funciona](#-cómo-funciona-y-qué-optimiza) · [Compilar desde código](#️-compilar-desde-el-código-fuente)
@@ -25,11 +25,11 @@
 
 La mayoría de "game boosters" consumen cientos de megabytes de RAM porque están hechos en Electron, cierran tus navegadores sin avisar o aplican cambios opacos imposibles de deshacer.
 
-**XhryzGames** está programado en **Rust nativo + WinAPI + Tauri v2**: pesa apenas **~1,9 MB el instalador** (~4,2 MB el `.exe` portable), no consume prácticamente nada en segundo plano y **respalda cada clave original del Registro antes de tocarla** para que puedas volver a valores de fábrica en 1 clic.
+**XhryzGames** está programado en **Rust nativo + WinAPI + Tauri v2**: pesa apenas **~2,4 MB el instalador**, no consume prácticamente nada en segundo plano y **respalda cada clave original del Registro antes de tocarla** para que puedas volver a valores de fábrica en 1 clic.
 
 | Característica | XhryzGames (Tauri v2 + Rust) | Optimizadores en Electron |
 | :--- | :---: | :---: |
-| Peso del instalador | **~1,9 MB** | ~120 – 250 MB |
+| Peso del instalador | **~2,4 MB** | ~120 – 250 MB |
 | Protege tus pestañas de Chrome / Discord | **Modo Eco (sin cerrar)** | Cierra apps a la fuerza |
 | Temporizador nativo `0.50 ms` (`ntdll.dll`) | **Sí, en tiempo real** | No |
 | Respaldo automático JSON + Restaurar fábrica | **100 % reversible** | Parcial o inexistente |
@@ -42,8 +42,8 @@ La mayoría de "game boosters" consumen cientos de megabytes de RAM porque está
 
 1. Ve a la sección de [**Releases**](https://github.com/xhryzz/XhryzGames/releases/latest).
 2. Descarga la opción que prefieras:
-   - **`XhryzGames_2.4.0_x64-setup.exe`** *(Recomendado — Instalador Windows de 1,9 MB)*.
-   - **`xhryzgames.exe`** *(Versión portable sin instalación, 4,2 MB)*.
+   - **`XhryzGames_2.4.1_x64-setup.exe`** *(Recomendado — Instalador Windows de 2,4 MB)*.
+   - **`xhryzgames.exe`** *(Versión portable sin instalación)*.
 3. Al abrirlo, acepta el aviso de **Administrador (UAC)** necesario para leer/escribir el Registro `HKLM`, gestionar planes de energía y recortar memoria RAM.
 
 > **Nota sobre seguridad:** Antes de aplicar ajustes profundos, abre la pestaña **Seguridad** y pulsa **Crear punto** para generar un Punto de Restauración nativo de Windows. Además, cada clave modificada se guarda automáticamente en `%LOCALAPPDATA%\XhryzGames\backup.json`.

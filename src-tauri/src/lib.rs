@@ -9,11 +9,16 @@ mod tweaks;
 use booster::BoosterState;
 use latency::LatencyState;
 use std::os::windows::process::CommandExt;
+use std::path::PathBuf;
 use std::process::Command;
+use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, RefreshKind, System};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::Manager;
+use tauri::window::Color;
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 use telemetry::TelemetryState;
+use windows::core::PCWSTR;
+use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
 
 fn promote_window_foreground(window: &tauri::WebviewWindow) {
     let _ = window.unminimize();
@@ -59,61 +64,196 @@ fn open_external_url(url: String) -> Result<(), String> {
     Ok(())
 }
 
+fn show_error_dialog(title: &str, message: &str) {
+    let title_w: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
+    let msg_w: Vec<u16> = message.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        let _ = MessageBoxW(
+            None,
+            PCWSTR(msg_w.as_ptr()),
+            PCWSTR(title_w.as_ptr()),
+            MB_OK | MB_ICONERROR,
+        );
+    }
+}
+
+fn append_crash_log(msg: &str) {
+    let path = safety::app_data_dir().join("crash.log");
+    let ts = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
+    let line = format!("[{}] {}\n", ts, msg);
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
+        use std::io::Write;
+        let _ = f.write_all(line.as_bytes());
+    }
+}
+
+fn has_other_instance_running() -> bool {
+    let current_pid = std::process::id();
+    let mut sys = System::new_with_specifics(
+        RefreshKind::nothing().with_processes(ProcessRefreshKind::nothing()),
+    );
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+    sys.processes().iter().any(|(pid, p)| {
+        pid.as_u32() != current_pid
+            && p.name()
+                .to_string_lossy()
+                .eq_ignore_ascii_case("xhryzgames.exe")
+    })
+}
+
+fn create_main_window(app: &tauri::App) -> Result<tauri::WebviewWindow, String> {
+    // Isolate elevated vs non-elevated WebView2 user data folders to prevent Windows 11 UAC lock/ACL crashes
+    let folder_name = if safety::is_elevated() {
+        "WebView2_Admin"
+    } else {
+        "WebView2_User"
+    };
+    let primary_dir = safety::app_data_dir().join(folder_name);
+    let _ = std::fs::create_dir_all(&primary_dir);
+
+    // Clean any stale WebView2 lockfile if no other XhryzGames instance is running
+    if !has_other_instance_running() {
+        let _ = std::fs::remove_file(primary_dir.join("EBWebView").join("lockfile"));
+        let _ = std::fs::remove_file(primary_dir.join("lockfile"));
+    }
+
+    let build_with_dir = |data_dir: PathBuf| {
+        WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+            .title("XhryzGames")
+            .inner_size(1200.0, 760.0)
+            .min_inner_size(980.0, 640.0)
+            .resizable(true)
+            .center()
+            .maximized(true)
+            .focused(true)
+            .visible(true)
+            .decorations(false)
+            .transparent(false)
+            .background_color(Color(17, 19, 23, 255))
+            .data_directory(data_dir)
+            .build()
+    };
+
+    match build_with_dir(primary_dir.clone()) {
+        Ok(win) => Ok(win),
+        Err(first_err) => {
+            append_crash_log(&format!(
+                "WEBVIEW_PRIMARY_ERR ({}): {}",
+                primary_dir.display(),
+                first_err
+            ));
+            // Self-healing fallback: retry with a brand-new isolated temp folder
+            let fallback_dir = std::env::temp_dir()
+                .join("XhryzGames_WV2")
+                .join(format!("session_{}", std::process::id()));
+            let _ = std::fs::create_dir_all(&fallback_dir);
+            build_with_dir(fallback_dir.clone()).map_err(|second_err| {
+                format!(
+                    "No se pudo inicializar WebView2.\n\nIntento 1 ({}): {}\nIntento 2 ({}): {}\n\nAsegúrate de tener Microsoft Edge WebView2 Runtime instalado o repáralo desde Configuración > Aplicaciones.",
+                    primary_dir.display(),
+                    first_err,
+                    fallback_dir.display(),
+                    second_err
+                )
+            })
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    std::panic::set_hook(Box::new(|info| {
+        let msg = format!("PANIC: {}", info);
+        append_crash_log(&msg);
+        show_error_dialog(
+            "XhryzGames — Error inesperado",
+            &format!(
+                "XhryzGames encontró un fallo inesperado y se ha registrado en %LOCALAPPDATA%\\XhryzGames\\crash.log.\n\nDetalle: {}",
+                info
+            ),
+        );
+    }));
+
+    let run_result = tauri::Builder::default()
         .setup(|app| {
-            // Native System Tray so minimizing keeps 0.50ms timer, Eco Mode & Game Guardian alive in background
-            let open_item = MenuItem::with_id(app, "tray_open", "Abrir XhryzGames", true, None::<&str>)?;
-            let ram_item = MenuItem::with_id(app, "tray_ram", "Liberar RAM ahora", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "tray_quit", "Salir completamente", true, None::<&str>)?;
-            let tray_menu = Menu::with_items(app, &[&open_item, &ram_item, &quit_item])?;
+            let main_win = match create_main_window(app) {
+                Ok(w) => w,
+                Err(e) => {
+                    append_crash_log(&format!("MAIN_WINDOW_FATAL: {}", e));
+                    show_error_dialog("XhryzGames — No se pudo abrir la ventana", &e);
+                    return Err(e.into());
+                }
+            };
 
-            let mut tray_builder = TrayIconBuilder::with_id("xhryzgames-tray")
-                .tooltip("XhryzGames — Activo en segundo plano")
-                .menu(&tray_menu)
-                .show_menu_on_left_click(false)
-                .on_menu_event(|app, event| match event.id.as_ref() {
-                    "tray_open" => {
-                        if let Some(win) = app.get_webview_window("main") {
-                            promote_window_foreground(&win);
+            // Native System Tray (non-fatal if Windows shell tray is temporarily unavailable)
+            let tray_res: Result<(), Box<dyn std::error::Error>> = (|| {
+                let open_item =
+                    MenuItem::with_id(app, "tray_open", "Abrir XhryzGames", true, None::<&str>)?;
+                let ram_item =
+                    MenuItem::with_id(app, "tray_ram", "Liberar RAM ahora", true, None::<&str>)?;
+                let quit_item = MenuItem::with_id(
+                    app,
+                    "tray_quit",
+                    "Salir completamente",
+                    true,
+                    None::<&str>,
+                )?;
+                let tray_menu = Menu::with_items(app, &[&open_item, &ram_item, &quit_item])?;
+
+                let mut tray_builder = TrayIconBuilder::with_id("xhryzgames-tray")
+                    .tooltip("XhryzGames — Activo en segundo plano")
+                    .menu(&tray_menu)
+                    .show_menu_on_left_click(false)
+                    .on_menu_event(|app, event| match event.id.as_ref() {
+                        "tray_open" => {
+                            if let Some(win) = app.get_webview_window("main") {
+                                promote_window_foreground(&win);
+                            }
                         }
-                    }
-                    "tray_ram" => {
-                        std::thread::spawn(|| {
-                            let _ = booster::trim_working_sets_internal();
-                        });
-                    }
-                    "tray_quit" => {
-                        let booster_state = app.state::<BoosterState>();
-                        let latency_state = app.state::<LatencyState>();
-                        let _ = latency_state.set_low_latency(false);
-                        let _ = booster::restore_eco_mode_apps(&booster_state.eco_throttled_pids);
-                        app.exit(0);
-                    }
-                    _ => {}
-                })
-                .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click {
-                        button: MouseButton::Left,
-                        button_state: MouseButtonState::Up,
-                        ..
-                    } = event
-                    {
-                        if let Some(win) = tray.app_handle().get_webview_window("main") {
-                            promote_window_foreground(&win);
+                        "tray_ram" => {
+                            std::thread::spawn(|| {
+                                let _ = booster::trim_working_sets_internal();
+                            });
                         }
-                    }
-                });
+                        "tray_quit" => {
+                            let booster_state = app.state::<BoosterState>();
+                            let latency_state = app.state::<LatencyState>();
+                            let _ = latency_state.set_low_latency(false);
+                            let _ =
+                                booster::restore_eco_mode_apps(&booster_state.eco_throttled_pids);
+                            app.exit(0);
+                        }
+                        _ => {}
+                    })
+                    .on_tray_icon_event(|tray, event| {
+                        if let TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
+                            ..
+                        } = event
+                        {
+                            if let Some(win) = tray.app_handle().get_webview_window("main") {
+                                promote_window_foreground(&win);
+                            }
+                        }
+                    });
 
-            if let Some(icon) = app.default_window_icon().cloned() {
-                tray_builder = tray_builder.icon(icon);
-            }
-            let _ = tray_builder.build(app)?;
+                if let Some(icon) = app.default_window_icon().cloned() {
+                    tray_builder = tray_builder.icon(icon);
+                }
+                let _ = tray_builder.build(app)?;
+                Ok(())
+            })();
 
-            if let Some(window) = app.get_webview_window("main") {
-                promote_window_foreground(&window);
+            if let Err(e) = tray_res {
+                append_crash_log(&format!("TRAY_INIT_WARN: {}", e));
             }
+
+            promote_window_foreground(&main_win);
             Ok(())
         })
         .manage(TelemetryState::new())
@@ -159,8 +299,16 @@ pub fn run() {
             games::remove_custom_game,
             games::launch_game_with_turbo,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running XhryzGames");
+        .run(tauri::generate_context!());
+
+    if let Err(e) = run_result {
+        let msg = format!("TAURI_RUN_ERROR: {}", e);
+        append_crash_log(&msg);
+        show_error_dialog(
+            "XhryzGames — Error al iniciar",
+            &format!("No se pudo arrancar XhryzGames.\n\nDetalle: {}", e),
+        );
+    }
 }
 
 #[cfg(test)]

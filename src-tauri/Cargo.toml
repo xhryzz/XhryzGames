@@ -1,6 +1,6 @@
 [package]
 name = "xhryzgames"
-version = "2.4.0"
+version = "2.4.1"
 description = "XhryzGames - Optimizador nativo de rendimiento para videojuegos en PCs de bajos recursos"
 authors = ["XhryzGames Studio"]
 edition = "2021"
@@ -27,12 +27,13 @@ windows = { version = "0.58", features = [
     "Win32_System_Memory",
     "Win32_Security",
     "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
     "UI_Notifications",
     "Data_Xml_Dom",
 ] }
 
 [profile.release]
-panic = "abort"
+panic = "unwind"
 codegen-units = 1
 lto = true
 opt-level = "s"

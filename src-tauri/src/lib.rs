@@ -419,6 +419,21 @@ mod tests {
     }
 
     #[test]
+    fn test_real_autostart_roundtrip() {
+        let was_enabled = autostart::is_autostart_enabled_internal();
+        let on = autostart::set_autostart_enabled(true).expect("set_autostart_enabled(true) falló");
+        assert!(on);
+        assert!(autostart::is_autostart_enabled_internal());
+        let off = autostart::set_autostart_enabled(false).expect("set_autostart_enabled(false) falló");
+        assert!(!off);
+        assert!(!autostart::is_autostart_enabled_internal());
+        if was_enabled {
+            let _ = autostart::set_autostart_enabled(true);
+        }
+        println!("[TEST AUTOSTART] Task Scheduler COM / fallback roundtrip verificado.");
+    }
+
+    #[test]
     fn test_real_junk_scanner() {
         let scans = tweaks::scan_junk_files_sync();
         let total_mb: f64 = scans.iter().map(|s| s.size_mb).sum();

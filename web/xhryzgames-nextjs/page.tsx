@@ -73,7 +73,8 @@ const FAQS = [
 
 function XhryzGamesContent() {
   const searchParams = useSearchParams();
-  const stripeStatus = searchParams.get("xhryzgames"); // "activado" | "cancelado" | null
+  const stripeStatus = searchParams.get("xhryzgames"); // "activado" | "cancelado" | "confirmado" | null
+  const [hashConfirmed, setHashConfirmed] = useState(false);
 
   const [release, setRelease] = useState<ReleaseMeta>({
     version: "3.3.0",
@@ -83,6 +84,15 @@ function XhryzGamesContent() {
   });
   const [activeShot, setActiveShot] = useState(0);
   const [dismissedBanner, setDismissedBanner] = useState(false);
+
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      window.location.hash.includes("type=signup")
+    ) {
+      setHashConfirmed(true);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,6 +134,44 @@ function XhryzGamesContent() {
     <div className="min-h-screen bg-[#111317] text-[#E9EDF2]">
       {/* Top 2px Ignition Accent Rail */}
       <div className="h-[2px] w-full bg-[#FF5A1F]" />
+
+      {/* Email Confirmed Banner (?xhryzgames=confirmado or #type=signup) */}
+      {(stripeStatus === "confirmado" || hashConfirmed) &&
+        stripeStatus !== "activado" &&
+        !dismissedBanner && (
+          <section
+            role="status"
+            className="border-b border-[#2EC4B6] bg-[#132628]"
+          >
+            <div className="max-w-6xl mx-auto px-6 py-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
+              <div className="space-y-2 max-w-2xl">
+                <div
+                  style={monoStyle}
+                  className="inline-flex items-center gap-2 px-2.5 py-1 border border-[#2EC4B6] bg-[#111317] text-[#2EC4B6] text-[11px]"
+                >
+                  <span>Cuenta verificada</span>
+                </div>
+                <h2 className="text-[24px] font-bold tracking-tight text-[#E9EDF2]">
+                  ¡Correo confirmado! Tus 7 días gratis ya están activos
+                </h2>
+                <p className="text-[14px] text-[#C5D1DA] leading-relaxed">
+                  Ya puedes volver a abrir{" "}
+                  <strong className="text-[#E9EDF2]">XhryzGames</strong> en tu PC e iniciar sesión con tu correo y contraseña para empezar a optimizar tus juegos.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setDismissedBanner(true)}
+                  className="px-4 py-2.5 bg-[#2EC4B6] hover:bg-[#3ad3c5] text-[#111317] font-semibold text-[13px] transition-colors"
+                >
+                  Entendido
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
 
       {/* Stripe Activation / Cancellation Full-Clarity Banner */}
       {stripeStatus === "activado" && !dismissedBanner && (

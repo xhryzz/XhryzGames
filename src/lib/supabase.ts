@@ -374,6 +374,14 @@ export const authService = {
     return data as UserProfile;
   },
 
+  async adminDeleteUser(userId: string): Promise<void> {
+    const client = getClient();
+    const { error } = await client.rpc("admin_delete_user", {
+      p_user_id: userId,
+    });
+    if (error) throw new Error(error.message);
+  },
+
   async adminCreateAnnouncement(params: {
     title: string;
     message: string;

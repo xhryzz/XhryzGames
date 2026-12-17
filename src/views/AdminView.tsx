@@ -47,6 +47,7 @@ export function AdminView({ onNotify, onAnnouncementsChanged }: AdminViewProps) 
   const [userSearch, setUserSearch] = useState("");
   const [planFilter, setPlanFilter] = useState<string>("all");
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
+  const [confirmDeleteUserId, setConfirmDeleteUserId] = useState<string | null>(null);
 
   // Key generator form
   const [keyGrantType, setKeyGrantType] = useState<"lifetime" | "trial_days">("lifetime");
@@ -146,6 +147,24 @@ export function AdminView({ onNotify, onAnnouncementsChanged }: AdminViewProps) 
       onNotify(
         "error",
         "No se pudo resetear el HWID",
+        err instanceof Error ? err.message : "Error de servidor."
+      );
+    } finally {
+      setBusyUserId(null);
+    }
+  };
+
+  const handleDeleteUser = async (user: UserProfile) => {
+    setBusyUserId(user.id);
+    try {
+      await authService.adminDeleteUser(user.id);
+      setConfirmDeleteUserId(null);
+      await loadDashboard();
+      onNotify("ok", "Usuario eliminado", `${user.email} ha sido borrado por completo.`);
+    } catch (err) {
+      onNotify(
+        "error",
+        "No se pudo borrar el usuario",
         err instanceof Error ? err.message : "Error de servidor."
       );
     } finally {
@@ -551,6 +570,37 @@ export function AdminView({ onNotify, onAnnouncementsChanged }: AdminViewProps) 
                                   <span>Reset HWID</span>
                                 </button>
                               )}
+                              {confirmDeleteUserId === u.id ? (
+                                <div className="inline-flex items-center gap-1 border border-ignition bg-ignition/15 px-2 py-0.5 text-[11px]">
+                                  <span className="text-ink font-medium mr-0.5">¿Borrar?</span>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => handleDeleteUser(u)}
+                                    className="px-1.5 py-0.5 bg-ignition text-chassis font-semibold hover:bg-[#ff6d38] transition-colors disabled:opacity-40"
+                                  >
+                                    Sí
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => setConfirmDeleteUserId(null)}
+                                    className="px-1.5 py-0.5 border border-hairline bg-chassis text-ink/75 hover:text-ink transition-colors"
+                                  >
+                                    No
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => setConfirmDeleteUserId(u.id)}
+                                  title="Eliminar cuenta de usuario definitivamente"
+                                  className="p-1.5 border border-hairline bg-chassis hover:border-ignition text-ink/45 hover:text-ignition transition-colors disabled:opacity-35"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
                           )}
                         </td>
@@ -673,27 +723,33 @@ export function AdminView({ onNotify, onAnnouncementsChanged }: AdminViewProps) 
                     <th className="py-2.5 px-4 font-normal">Otorga</th>
                     <th className="py-2.5 px-4 font-normal">Usos</th>
                     <th className="py-2.5 px-4 font-normal">Nota / último canje</th>
-                    <th className="py-2.5 px-4 font-normal text-right">Activa</th>
+                    <th className="py-2.5 px-4 font-normal text-right">Estado</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
-                  {keys.map((k) => (
+                  {keys.map((k) => {
+                    const isExhausted = k.uses_count >= k.max_uses;
+                    return (
                     <tr key={k.id} className="hover:bg-bay/40">
                       <td className="py-3 px-4 font-mono">
                         <div className="flex items-center gap-2">
-                          <span className="text-ink font-medium">{k.code}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyCode(k.code)}
-                            title="Copiar key"
-                            className="p-1 text-ink/45 hover:text-nominal"
-                          >
-                            {copiedCode === k.code ? (
-                              <Check className="w-3.5 h-3.5 text-nominal" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
+                          <span className={`font-medium ${isExhausted ? "text-ink/45 line-through" : "text-ink"}`}>
+                            {k.code}
+                          </span>
+                          {!isExhausted && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyCode(k.code)}
+                              title="Copiar key"
+                              className="p-1 text-ink/45 hover:text-nominal"
+                            >
+                              {copiedCode === k.code ? (
+                                <Check className="w-3.5 h-3.5 text-nominal" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          )}
                         </div>
                       </td>
                       <td className="py-3 px-4 font-mono text-[11px]">
@@ -716,15 +772,22 @@ export function AdminView({ onNotify, onAnnouncementsChanged }: AdminViewProps) 
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex justify-end">
-                          <RockerSwitch
-                            checked={k.active}
-                            label={`Activar o revocar key ${k.code}`}
-                            onChange={(v) => handleToggleKey(k.id, v)}
-                          />
+                          {isExhausted ? (
+                            <span className="px-2 py-0.5 border border-hairline bg-bay font-mono text-[10px] text-ink/50">
+                              Canjeada
+                            </span>
+                          ) : (
+                            <RockerSwitch
+                              checked={k.active}
+                              label={`Activar o revocar key ${k.code}`}
+                              onChange={(v) => handleToggleKey(k.id, v)}
+                            />
+                          )}
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                   {keys.length === 0 && (
                     <tr>
                       <td
@@ -842,27 +905,37 @@ export function AdminView({ onNotify, onAnnouncementsChanged }: AdminViewProps) 
                     <th className="py-2.5 px-4 font-normal">Descuento</th>
                     <th className="py-2.5 px-4 font-normal">Usos</th>
                     <th className="py-2.5 px-4 font-normal">Caducidad</th>
-                    <th className="py-2.5 px-4 font-normal text-right">Activo</th>
+                    <th className="py-2.5 px-4 font-normal text-right">Estado</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline">
-                  {coupons.map((c) => (
+                  {coupons.map((c) => {
+                    const isExhausted = c.max_uses !== null && c.uses_count >= c.max_uses;
+                    const isExpired = Boolean(
+                      c.expires_at && new Date(c.expires_at).getTime() < Date.now()
+                    );
+                    const isFinished = isExhausted || isExpired;
+                    return (
                     <tr key={c.id} className="hover:bg-bay/40">
                       <td className="py-3 px-4 font-mono">
                         <div className="flex items-center gap-2">
-                          <span className="text-ink font-medium">{c.code}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyCode(c.code)}
-                            title="Copiar cupón"
-                            className="p-1 text-ink/45 hover:text-nominal"
-                          >
-                            {copiedCode === c.code ? (
-                              <Check className="w-3.5 h-3.5 text-nominal" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
+                          <span className={`font-medium ${isFinished ? "text-ink/45 line-through" : "text-ink"}`}>
+                            {c.code}
+                          </span>
+                          {!isFinished && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopyCode(c.code)}
+                              title="Copiar cupón"
+                              className="p-1 text-ink/45 hover:text-nominal"
+                            >
+                              {copiedCode === c.code ? (
+                                <Check className="w-3.5 h-3.5 text-nominal" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          )}
                         </div>
                       </td>
                       <td className="py-3 px-4 font-mono text-nominal">
@@ -878,15 +951,26 @@ export function AdminView({ onNotify, onAnnouncementsChanged }: AdminViewProps) 
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex justify-end">
-                          <RockerSwitch
-                            checked={c.active}
-                            label={`Activar o pausar cupón ${c.code}`}
-                            onChange={(v) => handleToggleCoupon(c.id, v)}
-                          />
+                          {isExhausted ? (
+                            <span className="px-2 py-0.5 border border-hairline bg-bay font-mono text-[10px] text-ink/50">
+                              Agotado
+                            </span>
+                          ) : isExpired ? (
+                            <span className="px-2 py-0.5 border border-ignition/40 bg-ignition/10 font-mono text-[10px] text-ignition/80">
+                              Caducado
+                            </span>
+                          ) : (
+                            <RockerSwitch
+                              checked={c.active}
+                              label={`Activar o pausar cupón ${c.code}`}
+                              onChange={(v) => handleToggleCoupon(c.id, v)}
+                            />
+                          )}
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                   {coupons.length === 0 && (
                     <tr>
                       <td

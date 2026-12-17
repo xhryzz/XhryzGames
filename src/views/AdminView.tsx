@@ -276,6 +276,20 @@ export function AdminView({ onNotify, onAnnouncementsChanged }: AdminViewProps) 
     }
   };
 
+  const handleDeleteKey = async (id: string, code: string) => {
+    try {
+      await authService.adminDeleteLicenseKey(id);
+      await loadDashboard();
+      onNotify("ok", "Key eliminada", code);
+    } catch (err) {
+      onNotify(
+        "error",
+        "Error al borrar key",
+        err instanceof Error ? err.message : "Error de servidor."
+      );
+    }
+  };
+
   const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!couponCode.trim()) return;
@@ -312,6 +326,20 @@ export function AdminView({ onNotify, onAnnouncementsChanged }: AdminViewProps) 
       onNotify(
         "error",
         "Error al modificar cupón",
+        err instanceof Error ? err.message : "Error de servidor."
+      );
+    }
+  };
+
+  const handleDeleteCoupon = async (id: string, code: string) => {
+    try {
+      await authService.adminDeleteCoupon(id);
+      await loadDashboard();
+      onNotify("ok", "Cupón eliminado", code);
+    } catch (err) {
+      onNotify(
+        "error",
+        "Error al borrar cupón",
         err instanceof Error ? err.message : "Error de servidor."
       );
     }
@@ -771,7 +799,7 @@ export function AdminView({ onNotify, onAnnouncementsChanged }: AdminViewProps) 
                         )}
                       </td>
                       <td className="py-3 px-4">
-                        <div className="flex justify-end">
+                        <div className="flex items-center justify-end gap-2.5">
                           {isExhausted ? (
                             <span className="px-2 py-0.5 border border-hairline bg-bay font-mono text-[10px] text-ink/50">
                               Canjeada
@@ -783,6 +811,14 @@ export function AdminView({ onNotify, onAnnouncementsChanged }: AdminViewProps) 
                               onChange={(v) => handleToggleKey(k.id, v)}
                             />
                           )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteKey(k.id, k.code)}
+                            title="Eliminar key"
+                            className="p-1.5 border border-hairline bg-chassis text-ink/45 hover:text-ignition hover:border-ignition transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -950,7 +986,7 @@ export function AdminView({ onNotify, onAnnouncementsChanged }: AdminViewProps) 
                         {c.expires_at ? formatShortDate(c.expires_at) : "Sin caducidad"}
                       </td>
                       <td className="py-3 px-4">
-                        <div className="flex justify-end">
+                        <div className="flex items-center justify-end gap-2.5">
                           {isExhausted ? (
                             <span className="px-2 py-0.5 border border-hairline bg-bay font-mono text-[10px] text-ink/50">
                               Agotado
@@ -966,6 +1002,14 @@ export function AdminView({ onNotify, onAnnouncementsChanged }: AdminViewProps) 
                               onChange={(v) => handleToggleCoupon(c.id, v)}
                             />
                           )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCoupon(c.id, c.code)}
+                            title="Eliminar cupón"
+                            className="p-1.5 border border-hairline bg-chassis text-ink/45 hover:text-ignition hover:border-ignition transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </td>
                     </tr>

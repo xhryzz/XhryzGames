@@ -357,6 +357,22 @@ export const authService = {
     return data as CouponRecord;
   },
 
+  async adminDeleteCoupon(couponId: string): Promise<void> {
+    const client = getClient();
+    const { error } = await client.rpc("admin_delete_coupon", {
+      p_coupon_id: couponId,
+    });
+    if (error) throw new Error(error.message);
+  },
+
+  async adminDeleteLicenseKey(keyId: string): Promise<void> {
+    const client = getClient();
+    const { error } = await client.rpc("admin_delete_license_key", {
+      p_key_id: keyId,
+    });
+    if (error) throw new Error(error.message);
+  },
+
   async getActiveAnnouncements(): Promise<AnnouncementRecord[]> {
     if (!isSupabaseConfigured()) return [];
     const client = getClient();
